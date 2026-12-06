@@ -1,0 +1,8 @@
+# The image takes the manifests, packages/protocol and packages/server only.
+**
+!package.json
+!package-lock.json
+!packages/*/package.json
+!packages/protocol/src
+!packages/server/src
+!packages/server/migrations

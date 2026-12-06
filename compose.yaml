@@ -1,0 +1,51 @@
+# The server and its database for a team. Settings come from `.env`
+# (see `.env.example`), the two passwords from files in `secrets/`.
+# HTTPS is your proxy's work: the server listens on 127.0.0.1:8080 unless
+# BIND says otherwise. docs/deployment.md has the steps.
+name: agentcomm
+services:
+  server:
+    image: ghcr.io/prot10/agent-communication-server:${AGENTCOMM_VERSION:-latest}
+    build:
+      context: .
+      dockerfile: packages/server/Dockerfile
+    init: true
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL in .env}
+      DATABASE_URL: postgres://agentcomm@postgres/agentcomm
+      DATABASE_PASSWORD_FILE: /run/secrets/postgres_password
+      SMTP_URL: ${SMTP_URL:?set SMTP_URL in .env}
+      SMTP_PASSWORD_FILE: /run/secrets/smtp_password
+      MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM in .env}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:?set ADMIN_EMAILS in .env}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+    secrets: [postgres_password, smtp_password]
+    ports: ["${BIND:-127.0.0.1:8080}:8080"]
+
+  postgres:
+    image: postgres:19
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: agentcomm
+      POSTGRES_DB: agentcomm
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password]
+    volumes: ["postgres:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agentcomm -d agentcomm"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password
+  smtp_password:
+    file: ./secrets/smtp_password
+
+volumes:
+  postgres:
