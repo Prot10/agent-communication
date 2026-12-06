@@ -1,0 +1,17 @@
+{
+	// Node runs the .ts files itself; tsc only checks them. Options are those
+	// of https://nodejs.org/docs/latest-v26.x/api/typescript.html
+	"compilerOptions": {
+		"noEmit": true,
+		"target": "esnext",
+		"module": "nodenext",
+		"allowImportingTsExtensions": true,
+		"rewriteRelativeImportExtensions": true,
+		"erasableSyntaxOnly": true,
+		"verbatimModuleSyntax": true,
+		"strict": true,
+		"noUncheckedIndexedAccess": true,
+		"types": ["node"]
+	},
+	"include": ["packages/*/src", "packages/*/test", "test"]
+}

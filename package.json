@@ -1,0 +1,22 @@
+{
+	"name": "agent-communication",
+	"private": true,
+	"type": "module",
+	"license": "Apache-2.0",
+	"engines": {
+		"node": ">=26.14.0"
+	},
+	"workspaces": [
+		"packages/*"
+	],
+	"scripts": {
+		"check": "biome check && tsc --noEmit",
+		"format": "biome check --write",
+		"test": "node --test \"packages/*/test/**/*.test.ts\""
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.6.10",
+		"@types/node": "26.6.11",
+		"typescript": "7.0.2"
+	}
+}
