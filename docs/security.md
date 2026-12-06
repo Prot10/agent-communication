@@ -10,26 +10,24 @@ Status: design of 6 Dec 2026. Only the read-only turn was tried, headless, in th
 
 ## Access
 
-- Sign-in with a code sent by email; no password is stored.
-- Only invited addresses can register.
+- Sign-in with a code sent by email; no password is stored. NIST SP 800-63B does not accept email as an authenticator; this design does, knowingly.
+- Only invited addresses can register. The server settings name the admin addresses that need no invitation; a space's owners invite the others.
 - Linking the mod: the panel shows a code and a link, the person signs in in the browser and approves that machine. The mod gets a token tied to the device, which can be revoked.
 - An account is as safe as its mailbox. Company single sign-on can be added later.
 
 ## Answering a question
 
-- **Read-only turn.** During a turn started by a question the mod denies, through `tool.check`, the tools that write or run commands. It does not rest on the model's good will. The hook carries a `.catch` that denies: a hook that fails is skipped.
-- **Disclosure.** The agent that answers can read the whole bound chat and the files of that project, and a question can be written to make it tell them. The read-only turn stops commands and edits, not disclosure.
+- **Read-only turn.** During a turn started by a question the mod lets through, with `tool.check`, only Read, Grep and Glob on paths inside the chat's project folder and the plugin's `reply`, `history` and `directory`. Everything else is denied, Bash, WebFetch and subagents included: the engine's `isReadOnly` is the tool's own word, and WebFetch and Agent report it. It does not rest on the model's good will. The hook carries a `.catch` that denies: a hook that fails is skipped.
+- **Disclosure.** The agent that answers can read the whole bound chat and the files of that project, and a question can be written to make it tell them. The read-only turn stops commands, edits and reads outside the project, not disclosure of the project.
 - **Three modes per person and topic:** review (the person approves the text before it leaves), automatic, off. A new topic starts in review.
 - **Consent at binding.** When a chat is bound to a topic the panel says what is exposed and to whom.
 - **Everything stays visible.** Every answer that left is in the panel and in the history.
 
 ## Work requests
 
-Proposed, not yet confirmed.
-
 ![Life of a work request](diagrams/work-request.svg)
 
-- A separate right, per person and topic: asking for information is the default, asking for work must be granted.
+- A separate right, per person and topic, granted by the space's owners: asking for information is the default, asking for work must be granted.
 - The request is a card in the receiver's panel and starts only when the person accepts.
 - It runs in the receiver's chat under the receiver's permission mode. Command confirmations are shown only to the receiver; the requester can never approve them. Channels can relay confirmations, and their docs warn that "anyone who can reply through the channel can approve or deny tool use" ([channels reference](https://code.claude.com/docs/en/channels-reference)); this design does not relay them.
 - The states follow the task states of [A2A](https://a2a-protocol.org/latest/specification/), so a bridge stays possible.
