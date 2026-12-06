@@ -12,6 +12,7 @@ import {
 import type { Message, SyncResponse } from "@agentcomm/protocol";
 import {
 	type $,
+	announce,
 	type Chat,
 	failed,
 	modeIn,
@@ -174,6 +175,12 @@ async function deliver($: $, chat: Chat, message: Message): Promise<void> {
 		});
 		if (entered.drop !== undefined) return retryLater();
 		chat.loop?.delivered(message.seq);
+		void announce(
+			$,
+			message.kind === "work_result"
+				? `${message.sender.name} sent the result of your work request #${message.exchange}`
+				: `${message.sender.name} answered your question #${message.exchange}`,
+		);
 		return;
 	}
 	// `turn.start` recognises the turn, closes the gate on it and reports the

@@ -126,6 +126,14 @@ export type World = {
 	sync(response: SyncResponse): void;
 	/** What the server answers for the directory; a test may change it. */
 	directory: DirectoryResponse;
+	/** The toasts the mod showed, oldest first. */
+	toasts: string[];
+	/** The notifications of the system the mod raised, oldest first. */
+	notified: string[];
+	/** Whether the terminal says its window is in front; a test may change it. */
+	focus: "focused" | "blurred" | "unknown";
+	/** Whether the mod's pane is on screen; a test may change it. */
+	isPaneShown: boolean;
 	/** A test's own answer for a call, ahead of the usual ones. */
 	answer?: (call: Call) => { status: number; body: unknown } | undefined;
 	clock: ReturnType<typeof mock.clock>;
@@ -142,6 +150,10 @@ export function world(
 		calls: [],
 		syncs: [],
 		directory: directory(),
+		toasts: [],
+		notified: [],
+		focus: "unknown",
+		isPaneShown: false,
 		clock: mock.clock(on),
 		sent: (method, path) =>
 			here.calls.filter(
@@ -155,7 +167,30 @@ export function world(
 	mock.env(on, {});
 	on("session.id", () => ({ value: CHAT }));
 	on("session.root", () => ({ value: ROOT }));
-	on("ui.notify", () => ({ value: { isSent: true, channel: "client" } }));
+	on("ui.toast", (_$, e) => {
+		if (e.text !== undefined) here.toasts.push(e.text);
+		return { value: undefined };
+	});
+	on("ui.notify", (_$, e) => {
+		here.notified.push(e.text);
+		return { value: { isSent: true, channel: "client" } };
+	});
+	on("state.get", { plugin: "engine" }, (_$, e, next) =>
+		e.key === "focus" ? { value: { value: here.focus, version: 1 } } : next(e),
+	);
+	on("ui.panes", () => ({
+		value: here.isPaneShown
+			? [
+					{
+						id: "agent-communication",
+						title: "Agent Communication",
+						isShown: true,
+						isFocused: true,
+						isPlaced: true,
+					},
+				]
+			: [],
+	}));
 
 	const json = (status: number, body: unknown) => ({
 		value: {

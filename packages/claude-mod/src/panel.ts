@@ -1,25 +1,15 @@
-// What the person sees and presses: a row in the band above the prompt and
-// a pane of tabs: what waits on them, what they wait on, the topics, the
-// work their agent holds and, last, the account. Each thing is a card under
-// its topic's colour. Sending a drafted reply, accepting work, binding a chat
-// and switching a topic to automatic are presses here, never calls of the
-// agent.
+// What the person sees and presses: the band above the prompt, with the
+// first thing they can settle in a press, and a pane of tabs: what waits on
+// them, what they wait on, the topics, the work their agent holds and, last,
+// the account. Each thing is a card under its topic's colour. Sending a
+// drafted reply, accepting work, binding a chat and switching a topic to
+// automatic are presses here, never calls of the agent.
 import { workFrame } from "@agentcomm/client-core";
-import type {
-	Device,
-	DirectoryResponse,
-	Message,
-	Mode,
-} from "@agentcomm/protocol";
-import type {
-	Color,
-	PluginState,
-	RenderChildren,
-	RenderInput,
-	Space,
-} from "claude-code";
+import type { Device, Message, Mode } from "@agentcomm/protocol";
+import type { PluginState, RenderChildren, RenderInput } from "claude-code";
 import {
 	type $,
+	bindingOf,
 	type Chat,
 	type Draft,
 	draftKey,
@@ -27,8 +17,10 @@ import {
 	PANE,
 	redraw,
 	refresh,
+	TITLE,
 	TOOLS,
 } from "./chat.ts";
+import { shapes, type Tag, tagger } from "./shapes.ts";
 import {
 	clientFor,
 	connect,
@@ -37,8 +29,6 @@ import {
 	storeToken,
 } from "./sync.ts";
 import { bindChat, exposure, listed, sendable } from "./tools.ts";
-
-const TITLE = "Agent Communication";
 
 type Tab = PluginState["agent-communication"]["tab"];
 /** Where the host keeps the tab the pane shows: a press writes it, and the pane that read it is drawn again. */
@@ -146,8 +136,8 @@ const undrafted = (chat: Chat): Message[] =>
 		(message) => !chat.drafts.some((draft) => draft.seq === message.seq),
 	);
 
-/** What waits on the person, in words: the band's row and the minimised pane. */
-function waiting(chat: Chat): string[] {
+/** What waits on the person, counted and in words: the band's row and the minimised pane. */
+function waiting(chat: Chat): { total: number; words: string[] } {
 	const owed = undrafted(chat);
 	const counts = [
 		[chat.drafts.length, "reply to review", "replies to review"],
@@ -158,241 +148,13 @@ function waiting(chat: Chat): string[] {
 			"questions owed",
 		],
 	] as const;
-	return counts
-		.filter(([n]) => n > 0)
-		.map(([n, one, many]) => count(n, one, many));
-}
-
-/**
- * The fills of the topics' pills, with the ink that reads on each of them on
- * a light and on a dark theme alike (4.7:1 at least): the eight categorical
- * hues of the data-viz palette, in its dark steps.
- */
-const FILLS = [
-	"#338ced",
-	"#e76624",
-	"#00a888",
-	"#d28e05",
-	"#e24d8b",
-	"#0aac23",
-	"#9887ef",
-	"#eb6263",
-];
-const INK = "#191919";
-/** How much of a topic's fill tints its card: the alpha of an eight-digit hex colour, 8%. */
-const WASH = "14";
-
-/** A topic as a card names it: `Space/topic`, in a colour of its own. */
-type Tag = { label: string; color: string };
-
-/**
- * Names the tag of a topic. A topic takes the fill its id picks, or the next
- * one free when an older topic has it: up to eight topics get eight colours,
- * the same on every machine of the person. A topic the directory does not
- * list keeps the fill its id picks.
- */
-function tagger(directory: DirectoryResponse) {
-	const pick = (id: string): number =>
-		[...id].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) >>> 0, 0) %
-		FILLS.length;
-	const tag = (label: string, fill: number): Tag => ({
-		label,
-		color: FILLS[fill] ?? INK,
-	});
-	const topics = directory.spaces
-		.flatMap((space) =>
-			space.topics.map((topic) => ({
-				id: topic.id,
-				label: `${space.name}/${topic.name}`,
-			})),
-		)
-		.sort((a, b) => (a.id < b.id ? -1 : 1));
-	const taken = new Set<number>();
-	const tags = new Map<string, Tag>();
-	for (const { id, label } of topics) {
-		let fill = pick(id);
-		while (taken.has(fill) && taken.size < FILLS.length)
-			fill = (fill + 1) % FILLS.length;
-		taken.add(fill);
-		tags.set(id, tag(label, fill));
-	}
-	return (topic: { id: string; name: string }): Tag =>
-		tags.get(topic.id) ?? tag(topic.name, pick(topic.id));
-}
-
-/** The shapes the band and the pane are drawn with, on the surface that asks. */
-function shapes($: $, e: RenderInput<"Pane" | "AbovePrompt">) {
-	const { Box, Text, Button, Input, Select, Link, Progress } = $.ui.resolve(e);
-	const isTerminal = e.surface === "terminal";
-	const column = (gap: Space, children: RenderChildren[]) =>
-		Box({ flexDirection: "column", gap, children });
-	const dim = (text: string, maxLines?: number) =>
-		Text({
-			dimColor: true,
-			size: "footnote",
-			...(maxLines ? { maxLines } : {}),
-			children: [text],
-		});
-	/** Controls and labels side by side, wrapping where the pane is narrow. */
-	const row = (...children: RenderChildren[]) =>
-		Box({
-			flexDirection: "row",
-			flexWrap: "wrap",
-			alignItems: "center",
-			columnGap: 2,
-			children,
-		});
-	/**
-	 * A short label in a colour: a state in an outline, or, filled, a topic. A
-	 * terminal has no small frame: it colours the words or the cells under them.
-	 */
-	const pill = (text: string, color: Color, isFilled = false) => {
-		const paint = isFilled ? { color: INK, backgroundColor: color } : { color };
-		if (isTerminal)
-			return Text({ ...paint, children: [isFilled ? ` ${text} ` : text] });
-		return Box({
-			borderStyle: "round",
-			borderColor: color,
-			...(isFilled ? { backgroundColor: color } : {}),
-			paddingX: 1,
-			paddingY: 0,
-			children: [
-				Text({
-					size: "caption",
-					weight: "medium",
-					color: paint.color,
-					children: [text],
-				}),
-			],
-		});
-	};
-	/**
-	 * What belongs together, in a frame of one colour, over a wash when one is
-	 * given. The terminal draws no frame: a field inside one, or inside a
-	 * padding, cuts there what is typed.
-	 */
-	const frame = (color: Color, children: RenderChildren[], wash?: Color) =>
-		isTerminal
-			? column("sm", children)
-			: Box({
-					flexDirection: "column",
-					gap: "sm",
-					borderStyle: "round",
-					borderColor: color,
-					...(wash ? { backgroundColor: wash } : {}),
-					children,
-				});
 	return {
-		Text,
-		Button,
-		Input,
-		Select,
-		Link,
-		Progress,
-		column,
-		dim,
-		row,
-		pill,
-		frame,
-		/**
-		 * The pane's tabs in a bar. The others are bare, dim names; the open one
-		 * is the surface's filled button, and on the terminal, which fills none,
-		 * its name inverted.
-		 */
-		tabs: (
-			all: {
-				key: string;
-				label: string;
-				isOpen: boolean;
-				onPress: () => unknown;
-			}[],
-		) =>
-			Box({
-				flexDirection: "row",
-				flexWrap: "wrap",
-				alignItems: "center",
-				columnGap: "sm",
-				children: all.map(({ key, label, isOpen, onPress }) =>
-					!isOpen
-						? Button({ key, label, plain: true, dimColor: true, onPress })
-						: isTerminal
-							? Button({
-									key,
-									plain: true,
-									onPress,
-									children: [Text({ inverse: true, children: [label] })],
-								})
-							: Button({ key, label, onPress }),
-				),
-			}),
-		/** The first line of a pane with no tabs: its state. */
-		headline: (text: string) =>
-			Text({ size: "title", weight: "semibold", children: [text] }),
-		line: (text: string, color?: Color) =>
-			Text({ ...(color ? { color } : {}), children: [text] }),
-		/** One thing of a tab: its topic's pill, what it is, its states, then what belongs to it. */
-		card: (
-			tag: Tag,
-			kind: string,
-			states: RenderChildren[],
-			children: RenderChildren[],
-		) =>
-			frame(
-				tag.color,
-				[
-					row(
-						pill(tag.label, tag.color, true),
-						kind !== "" && Text({ weight: "semibold", children: [kind] }),
-						...states,
-					),
-					...children,
-				],
-				`${tag.color}${WASH}`,
-			),
+		total: counts.reduce((sum, [n]) => sum + n, 0),
+		words: counts
+			.filter(([n]) => n > 0)
+			.map(([n, one, many]) => count(n, one, many)),
 	};
 }
-
-/** The band's row, or undefined when nothing needs the person. */
-export function band(
-	$: $,
-	e: RenderInput<"AbovePrompt">,
-	chat: Chat,
-	serverUrl: string,
-) {
-	const { Text, Button, row } = shapes($, e);
-	const say = (text: string, label: string, onPress: () => unknown) =>
-		row(
-			Text({
-				children: [
-					Text({ weight: "semibold", children: [TITLE] }),
-					` · ${text}`,
-				],
-			}),
-			Button({ key: "open", label, onPress }),
-		);
-	const open = () => openPane($, chat, "inbox");
-	if (chat.link)
-		return say(
-			`type the code ${chat.link.userCode} at ${chat.link.url}`,
-			"Open",
-			open,
-		);
-	if (!chat.client)
-		return say(
-			"this machine is not linked",
-			"Link",
-			press($, chat, () => link($, chat, serverUrl)),
-		);
-	const parts = waiting(chat);
-	if (chat.problem) parts.push(chat.problem);
-	return parts.length > 0 ? say(parts.join(" · "), "Open", open) : undefined;
-}
-
-const MODES: { value: Mode; label: string }[] = [
-	{ value: "review", label: "Review: you send each reply" },
-	{ value: "automatic", label: "Automatic: replies are sent at once" },
-	{ value: "off", label: "Off: takes no questions" },
-];
 
 /** Who sent a message, and the number the agent knows it by. */
 const from = (message: Message): string =>
@@ -405,6 +167,223 @@ const draftKind = (draft: Draft): string =>
 		: draft.kind === "answer_question"
 			? "Question back to review"
 			: "Reply to review";
+
+/**
+ * The cards of what is said between the person and their colleagues, with
+ * their presses: the same in the pane, in the band and in the transcript.
+ * The band's are compact: whom a card is for stands beside its name, and its
+ * words are cut to three lines.
+ */
+export function cards($: $, e: Parameters<typeof shapes>[1], chat: Chat) {
+	const all = shapes($, e);
+	const { Text, Button, dim, row, pill, card } = all;
+	const isCompact = e.component === "AbovePrompt";
+	const tagOf = tagger(chat.directory);
+	/** Where the person's answer in a topic comes from: this chat, another of theirs, or none. */
+	const answers = (topicId: string): "here" | "elsewhere" | "nowhere" => {
+		const binding = bindingOf(chat, topicId);
+		return binding === chat.session
+			? "here"
+			: binding
+				? "elsewhere"
+				: "nowhere";
+	};
+	/** A card of something said: whom it is from or for, its words, then what belongs to it. Outside the band a draft shows whole: Edit opens the rest of one the band cut. */
+	const said = (one: {
+		tag: Tag;
+		kind: string;
+		states?: RenderChildren[];
+		byline: string;
+		text: string;
+		isWhole?: boolean;
+		more?: RenderChildren[];
+	}) => {
+		const { states = [], more = [] } = one;
+		const maxLines = isCompact ? 3 : one.isWhole ? undefined : 8;
+		const words = Text({
+			...(maxLines ? { maxLines } : {}),
+			children: [one.text],
+		});
+		return isCompact
+			? card(
+					one.tag,
+					one.kind,
+					[...states, dim(one.byline, 1)],
+					[words, ...more],
+				)
+			: card(one.tag, one.kind, states, [dim(one.byline, 4), words, ...more]);
+	};
+	const message = (
+		one: Message,
+		kind: string,
+		byline: string,
+		more: RenderChildren[] = [],
+		states: RenderChildren[] = [
+			one.work_state && pill(one.work_state, "inactive"),
+		],
+	) =>
+		said({ tag: tagOf(one.topic), kind, states, byline, text: one.text, more });
+	const draftTag = (draft: Draft): Tag =>
+		tagOf({ id: draft.topicId, name: draft.topicName });
+	/** Whom a draft is for, with the question it answers while the directory holds it. */
+	const addressed = (draft: Draft): string => {
+		const question = chat.directory?.owed.find((one) => one.seq === draft.seq);
+		return question
+			? `To ${draft.to}, who asked (#${draft.seq}): ${question.text}`
+			: `To ${draft.to}, for message #${draft.seq}`;
+	};
+	return {
+		...all,
+		tagOf,
+		answers,
+		said,
+		message,
+		draftTag,
+		addressed,
+		/** A drafted reply as the person reads it, with what they may do with it. Its field opens in the pane. */
+		review: (draft: Draft) =>
+			said({
+				tag: draftTag(draft),
+				kind: draftKind(draft),
+				states: [draft.by === "person" && pill("Edited by you", "inactive")],
+				byline: addressed(draft),
+				text: draft.text,
+				isWhole: true,
+				more: [
+					row(
+						Button({
+							key: `send-${draft.seq}`,
+							label: "Send",
+							variant: "primary",
+							onPress: press($, chat, () => sendDraft($, chat, draft)),
+						}),
+						Button({
+							key: `edit-${draft.seq}`,
+							label: "Edit",
+							onPress: () => {
+								typed.set(draft.seq, draft.text);
+								return e.component === "Pane"
+									? redraw($)
+									: openPane($, chat, "inbox");
+							},
+						}),
+						Button({
+							key: `discard-${draft.seq}`,
+							label: "Discard",
+							onPress: press($, chat, () => discardDraft($, draft)),
+						}),
+					),
+				],
+			}),
+		/** A work request that waits for the person, who accepts it in the chat bound to its topic. */
+		request: (one: Message) =>
+			message(
+				one,
+				"Work request",
+				from(one),
+				answers(one.topic.id) === "here"
+					? [
+							row(
+								Button({
+									key: `accept-${one.seq}`,
+									label: "Accept",
+									variant: "primary",
+									onPress: press($, chat, () => acceptWork($, chat, one)),
+								}),
+								Button({
+									key: `decline-${one.seq}`,
+									label: "Decline",
+									onPress: press($, chat, async () =>
+										chat.client?.work(one.seq, "decline"),
+									),
+								}),
+							),
+							dim(
+								"If you accept, your agent does it in this chat, under this chat's permissions.",
+							),
+						]
+					: [
+							dim(
+								answers(one.topic.id) === "elsewhere"
+									? "Accept it in the chat you bound to this topic."
+									: "No chat of yours answers in this topic. Bind one in Topics to accept it.",
+							),
+						],
+				[],
+			),
+	};
+}
+
+/**
+ * The band: the first thing the person can settle in a press, as its card,
+ * then how much waits when that is more. Undefined when nothing needs them,
+ * and while the pane shows it all.
+ */
+export async function band(
+	$: $,
+	e: RenderInput<"AbovePrompt">,
+	chat: Chat,
+	serverUrl: string,
+) {
+	const { Text, Button, column, row, answers, review, request } = cards(
+		$,
+		e,
+		chat,
+	);
+	const say = (text: string, label: string, onPress: () => unknown) =>
+		row(
+			Text({
+				children: [
+					Text({ weight: "semibold", children: [TITLE] }),
+					` · ${text}`,
+				],
+			}),
+			Button({ key: "open", label, onPress }),
+		);
+	const open = () => openPane($, chat, "inbox");
+	if ((await $.ui.panes()).some((one) => one.id === PANE && one.isShown))
+		return undefined;
+	if (chat.link)
+		return say(
+			`type the code ${chat.link.userCode} at ${chat.link.url}`,
+			"Open panel",
+			open,
+		);
+	if (!chat.client)
+		return say(
+			"this machine is not linked",
+			"Link",
+			press($, chat, () => link($, chat, serverUrl)),
+		);
+	const draft = chat.drafts[0];
+	const work = undrafted(chat).find(
+		(one) => isWaitingWork(one) && answers(one.topic.id) === "here",
+	);
+	const first = draft ? review(draft) : work && request(work);
+	const { total, words } = waiting(chat);
+	const rest = [
+		...(first && total === 1 ? [] : words),
+		...(chat.problem ? [chat.problem] : []),
+	];
+	const more = rest.length > 0 && say(rest.join(" · "), "Open panel", open);
+	return first ? column("sm", [first, more]) : more || undefined;
+}
+
+/** What the hint line under the prompt adds, quietly: whom the person waits on. The band says what waits on them. */
+export function hint(chat: Chat): string | undefined {
+	const names = new Set(
+		chat.directory?.awaited.map((one) => one.addressee?.name ?? "?"),
+	);
+	return names.size > 0
+		? `${TITLE}: waiting on ${listed([...names])}`
+		: undefined;
+}
+
+const MODES: { value: Mode; label: string }[] = [
+	{ value: "review", label: "Review: you send each reply" },
+	{ value: "automatic", label: "Automatic: replies are sent at once" },
+	{ value: "off", label: "Off: takes no questions" },
+];
 
 /** What Enter does in a draft's field. */
 const SAVE = "save";
@@ -451,7 +430,14 @@ export async function pane(
 		headline,
 		line,
 		card,
-	} = shapes($, e);
+		tagOf,
+		answers,
+		message,
+		draftTag,
+		addressed,
+		review,
+		request,
+	} = cards($, e, chat);
 	const page = (...children: RenderChildren[]) => column("md", children);
 	const notice = chat.problem
 		? [frame("error", [line(chat.problem, "error")])]
@@ -514,7 +500,7 @@ export async function pane(
 	const owed = undrafted(chat);
 	// The small seat of the desktop app shows the state and takes no press.
 	if (e.props.placement === "widget") {
-		const needs = waiting(chat);
+		const needs = waiting(chat).words;
 		return column("sm", [
 			headline(needs.length > 0 ? needs.join(", ") : "Nothing waits on you"),
 			directory.awaited.length > 0 &&
@@ -524,156 +510,51 @@ export async function pane(
 		]);
 	}
 
-	const tagOf = tagger(directory);
-	const bindings = new Map(
-		directory.spaces.flatMap((space) =>
-			space.topics.map((topic) => [topic.id, topic.my_binding] as const),
-		),
-	);
-	/** Where the person's answer in a topic comes from: this chat, another of theirs, or none. */
-	const answers = (topicId: string): "here" | "elsewhere" | "nowhere" => {
-		const binding = bindings.get(topicId);
-		return binding === chat.session
-			? "here"
-			: binding
-				? "elsewhere"
-				: "nowhere";
-	};
-	const messageCard = (
-		one: Message,
-		kind: string,
-		byline: string,
-		more: RenderChildren[] = [],
-		states: RenderChildren[] = [
-			one.work_state && pill(one.work_state, "inactive"),
-		],
-	) =>
-		card(tagOf(one.topic), kind, states, [
-			dim(byline),
-			Text({ maxLines: 8, children: [one.text] }),
-			...more,
-		]);
-
 	const reviews = chat.drafts.map((draft) => {
-		const question = directory.owed.find((one) => one.seq === draft.seq);
-		const head = [
-			dim(
-				question
-					? `To ${draft.to}, who asked (#${draft.seq}): ${question.text}`
-					: `To ${draft.to}, for message #${draft.seq}`,
-				4,
-			),
-		];
-		const tag = tagOf({ id: draft.topicId, name: draft.topicName });
 		const text = typed.get(draft.seq);
-		if (text !== undefined)
-			return card(
-				tag,
-				draftKind(draft),
-				[],
-				[
-					...head,
-					Input({
-						key: `draft-${draft.seq}`,
-						placeholder: "Write the reply",
-						rows: rowsFor(text, e.props.bodyColumns - hintColumns(SAVE)),
-						value: draft.text,
-						submitLabel: SAVE,
-						onInput: (now) => void typed.set(draft.seq, now),
-						onSubmit: (now) =>
-							void press($, chat, () => saveDraft($, draft, now))(),
-					}),
-					row(
-						Button({
-							key: `save-${draft.seq}`,
-							label: "Save",
-							variant: "primary",
-							onPress: press($, chat, () =>
-								saveDraft($, draft, typed.get(draft.seq) ?? draft.text),
-							),
-						}),
-						Button({
-							key: `cancel-${draft.seq}`,
-							label: "Cancel",
-							onPress: () => {
-								typed.delete(draft.seq);
-								redraw($);
-							},
-						}),
-					),
-				],
-			);
+		if (text === undefined) return review(draft);
 		return card(
-			tag,
+			draftTag(draft),
 			draftKind(draft),
-			[draft.by === "person" && pill("Edited by you", "inactive")],
+			[],
 			[
-				...head,
-				line(draft.text),
+				dim(addressed(draft), 4),
+				Input({
+					key: `draft-${draft.seq}`,
+					placeholder: "Write the reply",
+					rows: rowsFor(text, e.props.bodyColumns - hintColumns(SAVE)),
+					value: draft.text,
+					submitLabel: SAVE,
+					onInput: (now) => void typed.set(draft.seq, now),
+					onSubmit: (now) =>
+						void press($, chat, () => saveDraft($, draft, now))(),
+				}),
 				row(
 					Button({
-						key: `send-${draft.seq}`,
-						label: "Send",
+						key: `save-${draft.seq}`,
+						label: "Save",
 						variant: "primary",
-						onPress: press($, chat, () => sendDraft($, chat, draft)),
+						onPress: press($, chat, () =>
+							saveDraft($, draft, typed.get(draft.seq) ?? draft.text),
+						),
 					}),
 					Button({
-						key: `edit-${draft.seq}`,
-						label: "Edit",
+						key: `cancel-${draft.seq}`,
+						label: "Cancel",
 						onPress: () => {
-							typed.set(draft.seq, draft.text);
+							typed.delete(draft.seq);
 							redraw($);
 						},
-					}),
-					Button({
-						key: `discard-${draft.seq}`,
-						label: "Discard",
-						onPress: press($, chat, () => discardDraft($, draft)),
 					}),
 				),
 			],
 		);
 	});
-	const requests = owed.filter(isWaitingWork).map((request) =>
-		messageCard(
-			request,
-			"Work request",
-			from(request),
-			answers(request.topic.id) === "here"
-				? [
-						row(
-							Button({
-								key: `accept-${request.seq}`,
-								label: "Accept",
-								variant: "primary",
-								onPress: press($, chat, () => acceptWork($, chat, request)),
-							}),
-							Button({
-								key: `decline-${request.seq}`,
-								label: "Decline",
-								onPress: press($, chat, () =>
-									client.work(request.seq, "decline"),
-								),
-							}),
-						),
-						dim(
-							"If you accept, your agent does it in this chat, under this chat's permissions.",
-						),
-					]
-				: [
-						dim(
-							answers(request.topic.id) === "elsewhere"
-								? "Accept it in the chat you bound to this topic."
-								: "No chat of yours answers in this topic. Bind one in Topics to accept it.",
-						),
-					],
-			[],
-		),
-	);
+	const requests = owed.filter(isWaitingWork).map(request);
 	const questions = owed
 		.filter((one) => !isWork(one))
 		.map((question) =>
-			messageCard(
+			message(
 				question,
 				question.kind === "answer_question" ? "Question back" : "Question",
 				from(question),
@@ -692,7 +573,7 @@ export async function pane(
 	const inbox = [...reviews, ...requests, ...questions];
 
 	const awaited = directory.awaited.map((one) =>
-		messageCard(
+		message(
 			one,
 			isWork(one) ? "Work you asked for" : "Your question",
 			`To ${one.addressee?.name ?? "?"} (#${one.seq})`,
@@ -702,7 +583,7 @@ export async function pane(
 	const tasks = [
 		...owed
 			.filter((one) => isWork(one) && !isWaitingWork(one))
-			.map((work) => messageCard(work, "Work you accepted", from(work))),
+			.map((work) => message(work, "Work you accepted", from(work))),
 		...directory.tasks.map((task) =>
 			card(
 				tagOf(task.topic),
