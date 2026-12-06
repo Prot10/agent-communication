@@ -15,7 +15,7 @@ const ANSWERING_TOOLS = new Set([
 	tool("directory"),
 ]);
 export const READ_ONLY =
-	"This turn answers a colleague's question and is read-only. Only Read, Grep and Glob inside the project folder and this plugin's reply, history and directory tools run in it. Answer from what you can read, or say what you cannot find out.";
+	"This turn answers a colleague's question and is read-only. Only Read inside the project folder (Grep and Glob too, where this session has them) and this plugin's reply, history and directory tools run in it. Answer from what you can read, or say what you cannot find out.";
 
 export const gateOf = async ($: $): Promise<Gate | null> =>
 	(await $.state.get(GATE)).value ?? null;
