@@ -1,0 +1,260 @@
+import type { On } from "claude-code";
+import { expect, mock, test } from "claude-code/testing";
+import {
+	AGENT,
+	CHAT,
+	call,
+	directory,
+	message,
+	OPTIONS,
+	START,
+	turnEnd,
+	world,
+} from "./fixtures/world.ts";
+
+/** Beneath the mod: what Claude Code answers when a session starts and a prompt is submitted. */
+function session(on: On) {
+	const submitted: string[] = [];
+	on("session.start", (_$, e) => ({ cwd: e.cwd }));
+	on("tool.register", (_$, e) => ({ value: { tool: `${AGENT}${e.name}` } }));
+	on("command.register", (_$, e) => ({ value: { command: e.name } }));
+	on("turn.start", (_$, e) => ({ turnId: e.turnId }));
+	on("turn.complete", () => ({ text: "" }));
+	on("agent.list", () => ({ value: [] }));
+	on("prompt.submit", (_$, e) => {
+		submitted.push(e.text);
+		return { text: e.text };
+	});
+	return submitted;
+}
+
+test(
+	"what the server sends reaches the chat: context as a row, a question as a turn, a reply once the answering turn has ended",
+	OPTIONS,
+	async ($, on) => {
+		const server = world(on);
+		const appended = mock.session(on).appended;
+		const submitted = session(on);
+		server.syncs.push({
+			cursor: 13,
+			refresh: false,
+			context: [
+				message({
+					seq: 11,
+					kind: "note",
+					addressee: null,
+					text: "Deploy at five.",
+				}),
+			],
+			turn: [message({ seq: 12 })],
+		});
+		await $.session.start(START);
+		await server.clock.settle();
+
+		expect(server.calls[0]).toEqual({
+			method: "GET",
+			path: "/v1/directory",
+			body: undefined,
+			token: "agc_test",
+		});
+		expect(server.sent("POST", "/v1/sync")[0]?.body).toEqual({
+			session: CHAT,
+			delivered: [],
+		});
+		expect(JSON.stringify(appended())).toMatch(
+			/Context only[^"]*#11 note from Bob's agent: Deploy at five\./,
+		);
+		expect(submitted.length).toBe(1);
+		expect(submitted[0]).toMatch(
+			/^Agent Communication message #12 · question from Bob's agent/,
+		);
+		expect(submitted[0]).toMatch(
+			/Your user reads the reply before it is sent\.$/,
+		);
+
+		// The server repeats the question until its turn is reported; it is submitted once.
+		server.sync({
+			cursor: 13,
+			refresh: false,
+			context: [],
+			turn: [message({ seq: 12 })],
+		});
+		await server.clock.settle();
+		expect(submitted.length).toBe(1);
+
+		// The turn starts: the delivery is reported with the next call.
+		await $.turn.start({ text: submitted[0] ?? "", turnId: "t1" });
+		server.sync({ cursor: 13, refresh: false, context: [], turn: [] });
+		await server.clock.settle();
+		expect(server.sent("POST", "/v1/sync").at(-1)?.body).toEqual({
+			session: CHAT,
+			since: 13,
+			delivered: [12],
+		});
+
+		// A final answer waits for the answering turn to end.
+		server.sync({
+			cursor: 14,
+			refresh: false,
+			context: [],
+			turn: [message({ seq: 14, kind: "final_answer", exchange: 9 })],
+		});
+		await server.clock.settle();
+		expect(submitted.length).toBe(1);
+		await $.turn.complete(turnEnd("t1"));
+		await server.clock.settle();
+		expect(submitted[1]).toMatch(
+			/^Agent Communication message #14 · final answer from Bob's agent to your question #9/,
+		);
+	},
+);
+
+test(
+	"a reply is drafted while the topic is in review, and sent at once when it is automatic",
+	OPTIONS,
+	async ($, on) => {
+		const server = world(on);
+		session(on);
+		server.directory = directory({ owed: [message({ seq: 12 })] });
+		const reply = call("reply", {
+			to_message: 12,
+			kind: "final",
+			text: "By card, within 14 days.",
+		});
+
+		const drafted = await $.tool.call(reply);
+		expect(drafted.result).toMatch(
+			/^Drafted\. Your user reviews the reply to Bob/,
+		);
+		expect(server.sent("POST", "/v1/topics")).toEqual([]);
+
+		server.directory = directory({
+			mode: "automatic",
+			owed: [message({ seq: 12 })],
+		});
+		expect(
+			(
+				await $.tool.call({
+					...reply,
+					kind: "question",
+					text: "Card or transfer?",
+				})
+			).result,
+		).toBe("Sent to Bob.");
+		expect(server.sent("POST", "/v1/topics")[0]?.body).toEqual({
+			kind: "answer_question",
+			reply_to: 12,
+			text: "Card or transfer?",
+			by: "agent",
+			session: CHAT,
+		});
+
+		// Nothing is owed under that number: the agent is told, nothing is sent.
+		const none = await $.tool.call({ ...reply, to_message: 40 });
+		expect(none.deny).toMatch(/No unanswered message #40/);
+	},
+);
+
+test(
+	"ask sends a question or a work request to a member found by name, and answers at once",
+	OPTIONS,
+	async ($, on) => {
+		const server = world(on);
+		session(on);
+		const asked = await $.tool.run(
+			call("ask", { topic: "general", to: "bob", text: "Which port?" }),
+		);
+		expect(asked.result).toMatch(
+			/^Sent to Bob as message #99 in "general"; their chat is open.*do not wait for it\.$/,
+		);
+		const work = await $.tool.run(
+			call("ask", {
+				topic: "Team/general",
+				to: "Bob",
+				text: "Rotate the key.",
+				work: true,
+			}),
+		);
+		expect(work.result).toMatch(/Bob decides whether their agent does it/);
+		expect(server.sent("POST", "/v1/topics").map((call) => call.body)).toEqual([
+			{
+				kind: "question",
+				to: directory().spaces[0]?.members[1]?.id,
+				text: "Which port?",
+				by: "agent",
+				session: CHAT,
+			},
+			{
+				kind: "work_request",
+				to: directory().spaces[0]?.members[1]?.id,
+				text: "Rotate the key.",
+				by: "agent",
+				session: CHAT,
+			},
+		]);
+		const unknown = await $.tool.run(
+			call("ask", { topic: "general", to: "Dave", text: "?" }),
+		);
+		expect(unknown.deny).toBe(
+			'No member "Dave" in "general". Its other members: "Bob".',
+		);
+	},
+);
+
+test(
+	"binding asks the person, saying what the chat exposes; the directory and the history read as text",
+	OPTIONS,
+	async ($, on) => {
+		const server = world(on);
+		session(on);
+		let answer = "Cancel";
+		const asked: string[] = [];
+		on("tool.call", { tool: "AskUserQuestion" }, (_$, e) => {
+			const [{ question }] = e.questions as [{ question: string }];
+			asked.push(question);
+			return { result: { answers: { [question]: answer } } };
+		});
+		const bind = call("bind", { topic: "general" });
+		expect((await $.tool.run(bind)).result).toMatch(/did not confirm/);
+		expect(server.sent("PUT", "/v1/topics")).toEqual([]);
+		expect(asked[0]).toMatch(
+			/The agents of Bob will be able to ask this chat questions.*files of \/work\/project.*Bind this chat to "Team\/general"\?$/,
+		);
+		answer = "Bind";
+		expect((await $.tool.run(bind)).result).toBe(
+			'This chat now answers for your user in "general".',
+		);
+		expect(server.sent("PUT", "/v1/topics")[0]?.body).toEqual({
+			session: CHAT,
+		});
+
+		const listed = (await $.tool.call(call("directory"))).result;
+		expect(listed).toMatch(/Your user is Alice <alice@example\.test>\./);
+		expect(listed).toMatch(
+			/Topic "general"\n {4}Answers for your user: this chat\.\n {4}- Alice \(you, mode review\)\n {4}- Bob \(mode review\)/,
+		);
+		expect(
+			(
+				await $.tool.call(
+					call("history", { topic: "general", query: "refund" }),
+				)
+			).result,
+		).toBe('No messages match in "general".');
+		expect(server.sent("GET", "/v1/topics").at(-1)?.path).toMatch(
+			/messages\?q=refund$/,
+		);
+	},
+);
+
+test(
+	"without a token the tools say how to link, and call nothing",
+	OPTIONS,
+	async ($, on) => {
+		const server = world(on, {});
+		session(on);
+		expect((await $.tool.call(call("directory"))).deny).toMatch(
+			/not linked.*\/agentcomm/,
+		);
+		expect(server.calls).toEqual([]);
+	},
+);

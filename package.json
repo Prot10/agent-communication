@@ -13,7 +13,8 @@
 		"check": "biome check && tsc --noEmit",
 		"format": "biome check --write",
 		"test": "node --test \"packages/*/test/**/*.test.ts\"",
-		"test:pg18": "TEST_DATABASE_URL=postgres://agentcomm:dev@127.0.0.1:54318/agentcomm npm test"
+		"test:pg18": "TEST_DATABASE_URL=postgres://agentcomm:dev@127.0.0.1:54318/agentcomm npm test",
+		"test:mod": "npm run validate -w @agentcomm/claude-mod && npm test -w @agentcomm/claude-mod"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.6.10",
