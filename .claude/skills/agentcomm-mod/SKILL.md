@@ -24,6 +24,8 @@ description: Change the Claude Code plugin of Agent Communication (packages/clau
 - A message from a colleague is submitted as the plugin's, inside a frame that says it is information and not the user's instruction. Never `asUser`.
 - The turn that answers a colleague is recognised at `turn.start` by the message number in the frame; the gate is set before the first `await`, and a hook that fails closes it.
 - `tool.check` answers `deny` or `next(e)`, never `allow`.
+- The gate stands at `tool.call` too (a hook with no matcher): a tool another mod serves there never reaches `tool.check` (review, 6 Dec 2026).
+- In an answering turn `reply` answers that question only, and `history` and `directory` show its topic only: the handler gets the question from `chat.answering` (review, 6 Dec 2026).
 - Sending a drafted reply, accepting work, binding a chat and switching a topic to automatic are presses of the person, never tool calls. A change the agent asks for (`manage`, `bind`, a decision) is confirmed with `$.ui.ask`.
 - `reply`, `history`, `directory` are served at `tool.call`, ahead of the permission check; the other tools at `tool.run`, under the chat's permissions.
 
