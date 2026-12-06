@@ -50,3 +50,15 @@ jobs:
       # The built module is committed, since a marketplace copies the plugin
       # folder as it is: it must be the build of this commit's source.
       - run: git diff --exit-code packages/claude-mod/plugin/hooks/register.js
+
+  # The image and compose.yaml as a team runs them, beside a mail catcher.
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run test:container
