@@ -6,7 +6,13 @@ import { type $, type Chat, chatOf, PANE } from "./chat.ts";
 import { closeGate, gateOf, openGate, READ_ONLY, refusal } from "./gate.ts";
 import { band, openPane, pane } from "./panel.ts";
 import { connect } from "./sync.ts";
-import { ANSWERING, fullName, PERMITTED, serve } from "./tools.ts";
+import {
+	ANSWERING,
+	fullName,
+	PERMITTED,
+	serve,
+	UNKNOWN_QUESTION,
+} from "./tools.ts";
 
 let serverUrl = "";
 
@@ -41,7 +47,7 @@ export function register(on: On, options: PluginOptions) {
 		if (loaded.id !== undefined && loaded.id !== before) {
 			void awake(
 				$,
-				e.id === undefined && e.messages === undefined ? before : undefined,
+				e.id === undefined && !e.messages?.length ? before : undefined,
 			);
 		}
 		return loaded;
@@ -54,8 +60,13 @@ export function register(on: On, options: PluginOptions) {
 		const seq = answeringSeq(e.text);
 		if (seq !== undefined) await closeGate($, e.turnId, seq);
 		else if ((await gateOf($)) !== null) await openGate($);
-		const chat = await awake($);
-		if (seq !== undefined) chat.loop?.delivered(seq);
+		// Past this point nothing may close the gate on the person's own turn.
+		const chat = await awake($).catch(() => undefined);
+		// Only the question this chat was handed counts as delivered here.
+		if (chat?.answering && chat.answering.message.seq === seq) {
+			chat.answering.turnId = e.turnId;
+			chat.loop?.delivered(seq);
+		}
 		return next(e);
 	}).catch(async ($, e, next) => {
 		if (e.agentId === undefined) await closeGate($, e.turnId, 0);
@@ -65,11 +76,13 @@ export function register(on: On, options: PluginOptions) {
 	on("turn.complete", async ($, e, next) => {
 		const done = await next(e);
 		if (e.agentId !== undefined) return done;
-		if ((await gateOf($))?.turnId === e.turnId) await openGate($);
+		const wasAnswering = (await gateOf($))?.turnId === e.turnId;
+		if (wasAnswering) await openGate($);
 		const chat = await chatOf($);
-		if (chat.answering?.hasStarted) chat.answering.end();
-		// A chat that works keeps the tasks it holds; one that only polls lets them go.
-		chat.loop?.active();
+		if (chat.answering?.turnId === e.turnId) chat.answering.end();
+		// A chat that works keeps the tasks it holds; one that only polls, or
+		// only answers colleagues, lets them go.
+		if (!wasAnswering) chat.loop?.active();
 		return done;
 	});
 
@@ -82,10 +95,32 @@ export function register(on: On, options: PluginOptions) {
 		next.called ? next(e) : { decision: "deny", reason: READ_ONLY },
 	);
 
+	// The same gate ahead of the permission check, where a mod's tools are
+	// served: another mod's tool would otherwise run in an answering turn.
+	on("tool.call", async ($, e, next) => {
+		const gate = await gateOf($);
+		if (gate === null) return next(e);
+		const reason = await refusal($, gate, {
+			tool: e.tool,
+			input: e,
+			agentId: e.agentId,
+		});
+		return reason === undefined ? next(e) : { deny: reason };
+	}).catch((_$, e, next) => (next.called ? next(e) : { deny: READ_ONLY }));
+
+	// In an answering turn the three tools serve the question it answers only.
 	for (const spec of ANSWERING) {
-		on("tool.call", { tool: fullName(spec) }, async ($, e) =>
-			serve($, await awake($), spec.name, e),
-		);
+		on("tool.call", { tool: fullName(spec) }, async ($, e) => {
+			const chat = await awake($);
+			const gate = await gateOf($);
+			const question =
+				chat.answering?.message.seq === gate?.seq
+					? chat.answering?.message
+					: undefined;
+			return gate !== null && question === undefined
+				? { deny: UNKNOWN_QUESTION }
+				: serve($, chat, spec.name, e, question);
+		});
 	}
 	for (const spec of PERMITTED) {
 		on("tool.run", { tool: fullName(spec) }, async ($, e) =>

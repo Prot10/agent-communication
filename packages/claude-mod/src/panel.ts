@@ -82,10 +82,15 @@ async function sendDraft($: $, chat: Chat, draft: Draft): Promise<void> {
 /** Starts the work the person accepted, in a turn that counts as theirs. */
 async function acceptWork($: $, chat: Chat, request: Message): Promise<void> {
 	await chat.client?.work(request.seq, "accept");
-	await $.prompt.submit({
+	const entered = await $.prompt.submit({
 		text: workFrame(request, TOOLS),
 		consent: `Accepted work request #${request.seq} from ${request.sender.name} in the Agent Communication panel`,
 	});
+	if (entered.drop !== undefined) {
+		throw new Error(
+			`Work request #${request.seq} is accepted, but Claude Code did not start it (${entered.drop}). Ask your agent to do it.`,
+		);
+	}
 }
 
 /** The band's row, or undefined when nothing needs the person. */

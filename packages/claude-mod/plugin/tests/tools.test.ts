@@ -15,8 +15,9 @@ import {
 } from "./fixtures/world.ts";
 
 /** Beneath the mod: what Claude Code answers when a session starts and a prompt is submitted. */
-function session(on: On) {
+function session(on: On, dropped = 0) {
 	const submitted: string[] = [];
+	let drops = dropped;
 	on("session.start", (_$, e) => ({ cwd: e.cwd }));
 	on("tool.register", (_$, e) => ({ value: { tool: `${AGENT}${e.name}` } }));
 	on("command.register", (_$, e) => ({ value: { command: e.name } }));
@@ -24,6 +25,8 @@ function session(on: On) {
 	on("turn.complete", () => ({ text: "" }));
 	on("agent.list", () => ({ value: [] }));
 	on("prompt.submit", (_$, e) => {
+		// Claude Code refuses the first `dropped` prompts, as after a Stop.
+		if (drops-- > 0) return { drop: "stopped" };
 		submitted.push(e.text);
 		return { text: e.text };
 	});
@@ -353,5 +356,70 @@ test(
 				.sent("POST", "/v1/sync")
 				.map((sync) => (sync.body as { is_active?: boolean }).is_active),
 		).toEqual([undefined, true, undefined]);
+	},
+);
+
+test(
+	"a prompt Claude Code drops is sent again; the answering turn serves its own question only",
+	OPTIONS,
+	async ($, on) => {
+		const server = world(on);
+		const submitted = session(on, 1);
+		server.directory = directory({
+			mode: "automatic",
+			owed: [message({ seq: 12 }), message({ seq: 40 })],
+		});
+		const again = {
+			cursor: 13,
+			refresh: false,
+			context: [],
+			turn: [message({ seq: 12 })],
+		};
+		server.syncs.push(again);
+		await $.session.start(START);
+		await server.clock.settle();
+		expect(submitted).toEqual([]);
+		server.sync(again);
+		await server.clock.settle();
+		expect(submitted.length).toBe(1);
+
+		await $.turn.start({ text: submitted[0] ?? "", turnId: "t1" });
+		const other = await $.tool.call(
+			call("reply", { to_message: 40, kind: "final", text: "No." }),
+		);
+		expect(other.deny).toBe("This turn answers message #12 only.");
+		// A tool another mod serves ahead of the permission check is refused there too.
+		expect(
+			(await $.tool.call({ tool: "mcp__other-mod__lookup", tool_use_id: "u1" }))
+				.deny,
+		).toMatch(/read-only/);
+		expect(
+			(
+				await $.tool.call(
+					call("reply", { to_message: 12, kind: "final", text: "By card." }),
+				)
+			).result,
+		).toBe("Sent to Bob.");
+		await $.turn.complete(turnEnd("t1"));
+
+		// A message number quoted in a later turn's text is not reported as delivered.
+		await $.turn.start({
+			text: "Agent Communication message #77 · question from Bob's agent",
+			turnId: "t2",
+		});
+		server.sync({ ...again, turn: [] });
+		await server.clock.settle();
+		server.sync({ ...again, turn: [] });
+		await server.clock.settle();
+		const delivered = server
+			.sent("POST", "/v1/sync")
+			.flatMap((sync) => (sync.body as { delivered: number[] }).delivered);
+		expect(delivered).toEqual([12]);
+		// Only the person's own turns keep the chat's claims on tasks.
+		expect(
+			server
+				.sent("POST", "/v1/sync")
+				.some((sync) => (sync.body as { is_active?: boolean }).is_active),
+		).toBe(false);
 	},
 );

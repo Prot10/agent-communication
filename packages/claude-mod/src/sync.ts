@@ -47,7 +47,21 @@ export async function connect(
 	serverUrl: string,
 	ended?: string,
 ): Promise<void> {
-	if (chat.loop) return;
+	if (chat.loop || chat.isConnecting) return;
+	chat.isConnecting = true;
+	try {
+		await start($, chat, serverUrl, ended);
+	} finally {
+		chat.isConnecting = false;
+	}
+}
+
+async function start(
+	$: $,
+	chat: Chat,
+	serverUrl: string,
+	ended?: string,
+): Promise<void> {
 	// AGENTCOMM_TOKEN replaces the stored token, as GH_TOKEN does for gh: a
 	// headless run cannot link in a browser. The name is a literal for the validator.
 	const token =
@@ -72,15 +86,22 @@ export async function connect(
 	});
 	chat.client = client;
 	chat.loop = loop;
-	void loop.done.then((why) => {
-		if (chat.loop !== loop) return;
-		chat.loop = undefined;
-		if (why === "unlinked") {
-			chat.client = undefined;
-			chat.directory = undefined;
-			redraw($);
-		}
-	});
+	void loop.done.then(
+		(why) => {
+			if (chat.loop !== loop) return;
+			chat.loop = undefined;
+			if (why === "unlinked") {
+				chat.client = undefined;
+				chat.directory = undefined;
+				redraw($);
+			}
+		},
+		// The loop failed outside a call: the next event starts another.
+		(error) => {
+			if (chat.loop === loop) chat.loop = undefined;
+			failed($, chat, error);
+		},
+	);
 	await refresh($, chat).catch((error) => failed($, chat, error));
 }
 
@@ -107,34 +128,49 @@ async function receive(
 	const fresh = response.turn.filter(
 		(message) => !chat.handled.has(message.seq),
 	);
-	if (fresh.length > 0 || response.refresh) await refresh($, chat);
+	// A directory that cannot be read must not fail the answer: its context
+	// row is already in the chat, and a retry would append it again.
+	if (fresh.length > 0 || response.refresh)
+		await refresh($, chat).catch((error) => failed($, chat, error));
 	for (const message of fresh) {
 		chat.handled.add(message.seq);
 		chat.queue = chat.queue
 			.then(() => deliver($, chat, message))
-			.catch((error) => failed($, chat, error));
+			.catch((error) => {
+				chat.handled.delete(message.seq);
+				failed($, chat, error);
+			});
 	}
 }
 
 /**
  * One at a time, so that a colleague's reply never enters the turn that
- * answers another colleague: a question's turn must end before the next
- * delivery is submitted.
+ * answers another colleague: the turn of a question must end before the next
+ * delivery is submitted. A prompt that did not enter (the chat changed, Claude
+ * Code dropped it) is not reported: the server sends the message again.
  */
 async function deliver($: $, chat: Chat, message: Message): Promise<void> {
+	const retryLater = () => void chat.handled.delete(message.seq);
+	if (!chat.loop || (await $.session.id()) !== chat.session)
+		return retryLater();
 	if (message.kind === "final_answer" || message.kind === "work_result") {
-		await $.prompt.submit({ text: replyFrame(message, TOOLS), wait: false });
+		const entered = await $.prompt.submit({
+			text: replyFrame(message, TOOLS),
+			wait: false,
+		});
+		if (entered.drop !== undefined) return retryLater();
 		chat.loop?.delivered(message.seq);
 		return;
 	}
+	// `turn.start` recognises the turn, closes the gate on it and reports the
+	// delivery; `turn.complete` of that same turn ends the wait.
 	const ended = new Promise<void>((resolve) => {
-		chat.answering = { hasStarted: false, end: resolve };
+		chat.answering = { message, end: resolve };
 	});
-	// Resolves when the turn starts; `turn.start` closes the gate on it and reports the delivery.
-	await $.prompt.submit({
+	const entered = await $.prompt.submit({
 		text: questionFrame(message, modeIn(chat, message.topic.id), TOOLS),
 	});
-	if (chat.answering) chat.answering.hasStarted = true;
-	await ended;
+	if (entered.drop === undefined) await ended;
+	else retryLater();
 	chat.answering = undefined;
 }

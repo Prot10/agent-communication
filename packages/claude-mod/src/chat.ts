@@ -2,7 +2,12 @@
 // last read there. Kept by session id, since the app may run several chats
 // on one copy of this module.
 import type { Client, SyncLoop } from "@agentcomm/client-core";
-import type { DirectoryResponse, Mode, Topic } from "@agentcomm/protocol";
+import type {
+	DirectoryResponse,
+	Message,
+	Mode,
+	Topic,
+} from "@agentcomm/protocol";
 import type { EngineInterface } from "claude-code";
 
 export type $ = EngineInterface;
@@ -39,8 +44,10 @@ export type Chat = {
 	handled: Set<number>;
 	/** Deliveries, one at a time. */
 	queue: Promise<void>;
-	/** A question was submitted: whether its turn has started, and what ends the wait for that turn. */
-	answering?: { hasStarted: boolean; end: () => void };
+	/** The question submitted to this chat, the turn that answers it once it has started, and what ends the wait for that turn. */
+	answering?: { message: Message; turnId?: string; end: () => void };
+	/** A loop is being started. */
+	isConnecting?: boolean;
 	/** A linking under way: what the person types, and where. */
 	link?: { userCode: string; url: string };
 	/** The last failure, shown in the panel until something works again. */
