@@ -8,6 +8,7 @@ import type { Hono } from "hono";
 import type { Sql } from "./db.ts";
 import { body, type Env, type Server } from "./http.ts";
 import { messageColumns, toMessage } from "./rows.ts";
+import { renewClaims } from "./tasks.ts";
 
 /** Context lines in one answer, as the largest page of the history; the rest follows at the next call. */
 const CONTEXT_PAGE = 100;
@@ -73,11 +74,12 @@ async function read(
 
 export function syncRoutes(app: Hono<Env>, { sql, hub }: Server): void {
 	app.post("/v1/sync", async (c) => {
-		const { session, since, delivered, ended, hold } = await body(
+		const { session, since, delivered, ended, is_active, hold } = await body(
 			c,
 			SyncRequest,
 		);
 		const me = c.var.me.id;
+		if (is_active) await renewClaims(sql, me, session);
 		if (delivered.length > 0) {
 			await sql`
 				update messages set delivered_at = now()

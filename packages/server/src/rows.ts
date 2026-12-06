@@ -1,5 +1,5 @@
-// How a message is read from the database, for every route that returns one.
-import type { Message } from "@agentcomm/protocol";
+// How a message and a task are read from the database, for every route that returns one.
+import type { Message, Task } from "@agentcomm/protocol";
 import type { Sql } from "./db.ts";
 
 /** Work requests that still wait for something. */
@@ -37,6 +37,35 @@ export function toMessage(row: any): Message {
 		work_state: row.work_state,
 		work_ref: row.work_ref,
 		text: row.text,
+		created_at: row.created_at.toISOString(),
+	};
+}
+
+/**
+ * A Task, from `tasks k`. A claim counts while its lease runs: after it the
+ * task reads open, with nobody holding it.
+ */
+export const taskRows = (sql: Sql) => sql`
+	select k.id, k.title, k.body, k.created_at, t.id as topic_id, t.name as topic_name,
+		c.id as creator_id, c.name as creator_name, h.id as holder_id, h.name as holder_name,
+		case when h.id is not null then k.lease_until end as lease_until,
+		case when k.status = 'claimed' and h.id is null then 'open' else k.status end as status
+	from tasks k
+	join topics t on t.id = k.topic_id
+	join users c on c.id = k.created_by
+	left join users h on h.id = k.claimed_by and k.lease_until > now()`;
+
+// biome-ignore lint/suspicious/noExplicitAny: a row of the query above.
+export function toTask(row: any): Task {
+	return {
+		id: row.id,
+		topic: { id: row.topic_id, name: row.topic_name },
+		title: row.title,
+		body: row.body,
+		status: row.status,
+		created_by: { id: row.creator_id, name: row.creator_name },
+		claimed_by: row.holder_id && { id: row.holder_id, name: row.holder_name },
+		lease_until: row.lease_until?.toISOString() ?? null,
 		created_at: row.created_at.toISOString(),
 	};
 }

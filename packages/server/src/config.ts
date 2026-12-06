@@ -47,6 +47,8 @@ export const LIMITS = {
 	pollSeconds: 5,
 	/** A chat counts as online for one long-poll hold (25 s) plus this margin. */
 	onlineSeconds: 40,
+	/** A claim on a task holds this long unless renewed: `TASK_CLAIM_LEASE_MS` of Commonly. */
+	leaseMinutes: 30,
 } as const;
 
 export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {

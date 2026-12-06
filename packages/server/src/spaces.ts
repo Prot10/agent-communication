@@ -17,7 +17,13 @@ import type { Hono } from "hono";
 import type { Sql } from "./db.ts";
 import { body, type Env, idParam, Refusal, type Server } from "./http.ts";
 import { wake } from "./hub.ts";
-import { messageColumns, OPEN_WORK, toMessage } from "./rows.ts";
+import {
+	messageColumns,
+	OPEN_WORK,
+	taskRows,
+	toMessage,
+	toTask,
+} from "./rows.ts";
 
 const notFound = (what: string) =>
 	new Refusal(404, "not_found", `No such ${what}.`);
@@ -120,15 +126,20 @@ async function directory(
 			and (m.work_state is null or m.work_state in ${sql(OPEN_WORK)})
 			and exists (select 1 from topic_members tm where tm.topic_id = m.topic_id and tm.user_id = ${me.id})
 		order by m.seq`;
-	const [owed, awaited] = await Promise.all([
+	const [owed, awaited, tasks] = await Promise.all([
 		open("addressee_id"),
 		open("sender_id"),
+		// The tasks this person holds.
+		sql`${taskRows(sql)} where k.status = 'claimed' and h.id = ${me.id}
+			and exists (select 1 from topic_members tm where tm.topic_id = k.topic_id and tm.user_id = ${me.id})
+			order by k.id`,
 	]);
 	return {
 		me,
 		spaces: spaces as unknown as Space[],
 		owed: owed.map(toMessage),
 		awaited: awaited.map(toMessage),
+		tasks: tasks.map(toTask),
 	};
 }
 

@@ -4,6 +4,7 @@ import { type Env, Refusal, type Server } from "./http.ts";
 import { messageRoutes } from "./messages.ts";
 import { spaceRoutes } from "./spaces.ts";
 import { syncRoutes } from "./sync.ts";
+import { taskRoutes } from "./tasks.ts";
 
 export function createApp(server: Server): Hono<Env> {
 	const app = new Hono<Env>();
@@ -36,5 +37,6 @@ export function createApp(server: Server): Hono<Env> {
 	spaceRoutes(app, server);
 	messageRoutes(app, server);
 	syncRoutes(app, server);
+	taskRoutes(app, server);
 	return app;
 }

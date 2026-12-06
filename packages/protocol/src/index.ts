@@ -42,6 +42,8 @@ export const TaskStatus = z.enum(["open", "claimed", "done", "cancelled"]);
 export type TaskStatus = z.infer<typeof TaskStatus>;
 
 const Id = z.uuid();
+/** A person or a topic, with the name to show. */
+const Ref = z.object({ id: Id, name: z.string() });
 const Seq = z.int().positive();
 const Name = z.string().trim().min(1).max(80);
 const Text = z.string().trim().min(1).max(20_000);
@@ -159,12 +161,12 @@ export type BindRequest = z.infer<typeof BindRequest>;
 
 export const Message = z.object({
 	seq: Seq,
-	topic: z.object({ id: Id, name: z.string() }),
+	topic: Ref,
 	kind: MessageKind,
-	sender: z.object({ id: Id, name: z.string() }),
+	sender: Ref,
 	by: Author,
 	/** The one who owes or receives the reply; null on a note. */
-	addressee: z.object({ id: Id, name: z.string() }).nullable(),
+	addressee: Ref.nullable(),
 	reply_to: Seq.nullable(),
 	/** The question or work request the exchange started with. */
 	exchange: Seq.nullable(),
@@ -218,6 +220,75 @@ export type HistoryQuery = z.input<typeof HistoryQuery>;
 export const HistoryResponse = z.object({ messages: z.array(Message) });
 export type HistoryResponse = z.infer<typeof HistoryResponse>;
 
+// --- Tasks and decisions (docs/decisions.md, 18) --------------------------
+
+export const Task = z.object({
+	id: Seq,
+	topic: Ref,
+	title: z.string(),
+	body: z.string(),
+	/** `claimed` only while the claim's lease runs: after it the task reads open. */
+	status: TaskStatus,
+	created_by: Ref,
+	claimed_by: Ref.nullable(),
+	/** Until when the claim holds unless its chat renews it. */
+	lease_until: z.iso.datetime().nullable(),
+	created_at: z.iso.datetime(),
+});
+export type Task = z.infer<typeof Task>;
+
+export const CreateTaskRequest = z.object({
+	title: z.string().trim().min(1).max(200),
+	body: z.string().trim().max(20_000).default(""),
+});
+export type CreateTaskRequest = z.input<typeof CreateTaskRequest>;
+
+/** The chat that takes the task: its completed turns renew the claim. */
+export const ClaimTaskRequest = z.object({ session: Session });
+export type ClaimTaskRequest = z.infer<typeof ClaimTaskRequest>;
+
+export const TaskAction = z.enum(["claim", "release", "done", "cancel"]);
+export type TaskAction = z.infer<typeof TaskAction>;
+
+export const TasksQuery = z.object({
+	/** Also the tasks that are done or cancelled. */
+	all: z.stringbool().default(false),
+});
+export type TasksQuery = z.input<typeof TasksQuery>;
+
+export const TasksResponse = z.object({ tasks: z.array(Task) });
+export type TasksResponse = z.infer<typeof TasksResponse>;
+
+export const Decision = z.object({
+	id: Seq,
+	topic: Ref,
+	decision: z.string(),
+	why: z.string(),
+	set_aside: z.string(),
+	decided_by: Ref,
+	decided_at: z.iso.datetime(),
+	/** The decision this one replaces, and the one that replaced this one. */
+	supersedes: Seq.nullable(),
+	superseded_by: Seq.nullable(),
+});
+export type Decision = z.infer<typeof Decision>;
+
+export const RecordDecisionRequest = z.object({
+	decision: z.string().trim().min(1).max(2000),
+	why: z.string().trim().min(1).max(2000),
+	set_aside: z.string().trim().max(2000).default(""),
+	supersedes: Seq.optional(),
+});
+export type RecordDecisionRequest = z.input<typeof RecordDecisionRequest>;
+
+export const DecisionsQuery = z.object({
+	q: z.string().trim().min(1).max(200).optional(),
+});
+export type DecisionsQuery = z.input<typeof DecisionsQuery>;
+
+export const DecisionsResponse = z.object({ decisions: z.array(Decision) });
+export type DecisionsResponse = z.infer<typeof DecisionsResponse>;
+
 // --- Directory ------------------------------------------------------------
 
 export const TopicMember = z.object({
@@ -255,6 +326,8 @@ export const DirectoryResponse = z.object({
 	owed: z.array(Message),
 	/** Mine that have no reply yet. */
 	awaited: z.array(Message),
+	/** The tasks I hold. */
+	tasks: z.array(Task),
 });
 export type DirectoryResponse = z.infer<typeof DirectoryResponse>;
 
@@ -268,6 +341,8 @@ export const SyncRequest = z.object({
 	delivered: z.array(Seq).max(100).default([]),
 	/** The chat this one replaced: replies to what it asked go to the bound chat. */
 	ended: Session.optional(),
+	/** A turn of this chat completed since its last call: renews the claims it holds. */
+	is_active: z.boolean().default(false),
 	/** Seconds to hold the request; tests shorten it. */
 	hold: z.int().min(0).max(25).default(25),
 });
