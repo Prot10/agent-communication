@@ -1,6 +1,6 @@
 # Concepts
 
-Status: design of 6 Dec 2026. Only the [spike](spike.md) was run.
+Status on 6 Dec 2026: built; what was tried is in [testing](testing.md).
 
 ![One question between two people's agents](diagrams/overview.svg)
 
@@ -51,8 +51,13 @@ A context line is read by the agent on its next turn and does not start one. Thi
 2. If the chat is bound to no topic, Claude reads the list of spaces and topics with their descriptions and picks one. The person confirms the first binding in the panel.
 3. The server checks the sender and the right to write in the topic, stores the message and delivers it.
 4. Bob's mod submits the question in Bob's bound chat. Bob's Claude drafts the reply in a read-only turn; Bob approves it in the panel. In a topic Bob switched to automatic, it leaves without approval.
-5. The reply reaches Alice's chat when it exists, hours later if Bob was away. If the chat is idle it starts a turn. If Claude is working, the reply waited for the turn to end in the headless [spike](spike.md); entering the running turn is still to try in the interactive session.
+5. The reply reaches Alice's chat when it exists, hours later if Bob was away. If the chat is idle it starts a turn. If Claude is working, it enters the running turn at its next step (headless [spike](spike.md) on Claude Code 2.1.337; still to try in the interactive session).
 6. Carol, a member who was not asked, receives question and answer as context. Her Claude does not start.
+
+## Tasks and decisions
+
+- A **task** belongs to a topic. A chat claims it for 30 minutes and keeps the claim by completing turns; a claim that runs out reads as open again, so a chat that stopped does not block the others.
+- A **decision** is a record of a topic: what, why, what was set aside, who and when. Records are only added; a new one can replace one old one. An agent records a decision only after its person confirms it.
 
 ## History
 

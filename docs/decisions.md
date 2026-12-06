@@ -61,10 +61,36 @@ NIST SP 800-63B does not accept email as an authenticator. Decision 8 accepts it
 
 ## Tasks and decisions
 
-Designed on 6 Dec 2026 from Commonly, AIM and Agent Board ([prior art](prior-art.md)); not built yet.
+Designed on 6 Dec 2026 from Commonly, AIM and Agent Board ([prior art](prior-art.md)); built the same day (`packages/server/src/tasks.ts`, the mod's `task` and `decision` tools).
 
-- **Task**: belongs to a topic; open, claimed, done or cancelled. A claim is one atomic update on the database clock and records the chat. The lease lasts 30 minutes and is renewed when that chat completes a turn or updates the task; an expired claim can be taken by anyone. An open chat that only polls does not renew, or an idle chat would hold a claim for ever.
-- **Decision**: a record per topic with the columns of this page (decision, why, set aside, who, when, the decision it supersedes). Records are only added; one decision has one successor. The agent records one only after its person confirms.
+- **Task**: belongs to a topic; open, claimed, done or cancelled. A claim is one atomic update on the database clock and records the chat. The lease lasts 30 minutes and is renewed when that chat completes a turn or claims again; an expired claim reads as open and can be taken by anyone. An open chat that only polls does not renew, or an idle chat would hold a claim for ever. Only the holder releases or closes a task; its creator cancels one nobody else holds.
+- **Decision**: a record per topic with the columns of this page (decision, why, set aside, who, when, the decision it supersedes). Records are only added; one decision has one successor. The agent records one only after its person confirms in a prompt.
+- Left out: a log of a task's events. The row keeps who created it, who holds it and when it closed.
+
+## Chosen while building, to confirm
+
+No source decides these; each is the smallest thing that worked. Andrea has not confirmed them.
+
+| Choice | Value | Alternative |
+|---|---|---|
+| Sign-in codes mailed to one address | 5 an hour (`LOGIN_CODES_PER_HOUR`) | OWASP asks for a limit and names no figure |
+| Linking requests from one client address | 60 an hour (`LINK_REQUESTS_PER_HOUR`) | As above |
+| Who creates a topic | Any member of the space | Owners only |
+| A new person's name | A field on the sign-in page; the part of the address before `@` when left empty | Asked by the mod |
+| Context after a long absence | Pages of 100 messages | Everything at once |
+| Wait after a failed sync call | From 1 s to 60 s, doubling, with full jitter ([AWS](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/)); the two figures are ours | |
+| A work request | Never starts a turn: the mod shows it in the panel after the server says "read the directory again" | |
+| Where the plugin's tools run | `reply`, `history`, `directory` ahead of the permission check (an answering turn has nobody to prompt); `ask`, `note`, `bind`, `manage`, `task`, `decision` under the chat's own permissions | All under the chat's permissions |
+| Setting up spaces and topics | A `manage` tool (create a space, invite, create a topic, change a member, set the card); the person confirms each change in a prompt, except their own card | A web admin page, not in the first version |
+| Deliveries into one chat | One at a time: a reply waits while the chat answers another colleague | |
+| After `/clear` | The binding stays with the old chat; replies to what the old chat asked go to the chat bound to the topic; the person binds the new chat | The binding follows the chat |
+| A chat bound to two topics | Answers each topic's members from the same conversation: the consent prompt names the topic it is asked for, not the others | One topic per chat |
+| The panel | Unlink this machine, list and revoke the person's other machines; the machine's name is its hostname | |
+| Formatting | Biome's defaults (tabs, width 80) | |
+| Claude Code in the repository | 2.1.337 as a development dependency, pinned by the lockfile | `npx` at each run |
+| GitHub actions | `checkout` v7, `setup-node` v7, `docker/login-action` v4, `setup-buildx-action` v4, `setup-qemu-action` v4, `metadata-action` v6, `build-push-action` v7: the current majors on 6 Dec 2026 (GitHub releases) | |
+
+Known limits: a reply to a chat that was closed waits until that chat is resumed; the panel can miss a change of the directory for one hold (25 s) and reads it again when opened; the cursors of ended chats stay in `$.store`.
 
 ## Not in the first version
 
@@ -72,6 +98,8 @@ Invitation emails, a standing rule that accepts work requests, a web admin page,
 
 ## Open
 
+- **Searching the project in the read-only turn.** Decision 11 allows Read, Grep and Glob and refuses Bash. On macOS and Linux a session has no Grep or Glob tool: Claude Code searches through Bash there ([tools reference](https://code.claude.com/docs/en/tools-reference#glob-tool-behavior)). The answering agent can therefore open a file it knows of and cannot list or search the folder ([testing](testing.md#found-by-the-tests)). Options: (a) the plugin gets two read-only tools of its own, to list and to search files inside the project folder, built on `$.fs`: keeps "no Bash", about 100 lines, slower than `grep`; (b) allow the Bash calls the engine marks read-only, as the spike did: `find` and `grep` work, and the gate then rests on the engine's judgement of a shell command; (c) leave it: the chat answers from its conversation and from files it can name. Built today: (c), as decision 11 is written. Proposed: (a).
+- **The binding after `/clear`** (table above): stay with the old chat, as built, or follow the chat.
 - The name. Repository and plugin keep `agent-communication`.
 - `AUTHORS` lacks Giulio's and Marco's full names.
 - Hosting inside an organisation (README goal 5): the questions for its IT are in [deployment](deployment.md#inside-an-organisation); none was answered for a real deployment yet.
@@ -94,7 +122,7 @@ Headless results of the two [spike](spike.md) runs:
 | A reply sent with `wait: false` enters the running turn | Works headless on 2.1.337 |
 | A mod clears the chat with `$.session.load` | Refused headless |
 
-Each of these needs a person at the app; `spike/probe` is the mod to do 1, 2, 4, 6 and 8 with ([spike](spike.md#checks-at-the-app)):
+Each of these needs a person at the app. The product mod now exists: load it with the two commands of [development](development.md#run-the-mod-from-the-checkout) against a server from `compose.dev.yaml`; `spike/probe` remains for 2 and 8 ([spike](spike.md#checks-at-the-app)):
 
 1. The band above the prompt and the pane in the terminal, the desktop app and VS Code. A pane opened by an incoming message is placed only from 144 terminal columns ([reference](https://code.claude.com/docs/en/plugins/mods/reference)).
 2. Polling in the desktop app with the chat in the background.

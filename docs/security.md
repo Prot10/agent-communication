@@ -1,6 +1,6 @@
 # Security
 
-Status: design of 6 Dec 2026. Only the read-only turn was tried, headless, in the [spike](spike.md).
+Status on 6 Dec 2026: built. The rules are tested on the server and in the mod ([testing](testing.md)); nothing was tried with a person at the app, and nobody has reviewed the security of the code.
 
 ## Principles
 
@@ -12,12 +12,13 @@ Status: design of 6 Dec 2026. Only the read-only turn was tried, headless, in th
 
 - Sign-in with a code sent by email; no password is stored. NIST SP 800-63B does not accept email as an authenticator; this design does, knowingly.
 - Only invited addresses can register. The server settings name the admin addresses that need no invitation; a space's owners invite the others.
-- Linking the mod: the panel shows a code and a link, the person signs in in the browser and approves that machine. The mod gets a token tied to the device, which can be revoked.
+- Linking the mod: the panel shows a code and a link; in the browser the person types that code, their address and the code mailed to it, which approves that machine ([RFC 8628](https://www.rfc-editor.org/rfc/rfc8628)). The mod gets a token tied to the device, kept in the mod's store (a file of mode 600) and revocable from the panel. The server stores its SHA-256 only.
+- A headless session takes its token from `AGENTCOMM_TOKEN` instead, as `gh` does with `GH_TOKEN`.
 - An account is as safe as its mailbox. Company single sign-on can be added later.
 
 ## Answering a question
 
-- **Read-only turn.** During a turn started by a question the mod lets through, with `tool.check`, only Read, Grep and Glob on paths inside the chat's project folder and the plugin's `reply`, `history` and `directory`. Everything else is denied, Bash, WebFetch and subagents included: the engine's `isReadOnly` is the tool's own word, and WebFetch and Agent report it. It does not rest on the model's good will. The hook carries a `.catch` that denies: a hook that fails is skipped.
+- **Read-only turn.** During a turn started by a question the mod lets through, with `tool.check`, only Read, Grep and Glob on paths inside the chat's project folder and the plugin's `reply`, `history` and `directory`. Everything else is denied, Bash, WebFetch and subagents included: the engine's `isReadOnly` is the tool's own word, and WebFetch and Agent report it. It does not rest on the model's good will. The hook carries a `.catch` that denies: a hook that fails is skipped. A path counts by where it really is, links followed. A subagent that already ran when the turn began goes on; one started during it is refused. On macOS and Linux a session has no Grep or Glob tool, so the turn reads files it can name and cannot search ([decisions](decisions.md#open)).
 - **Disclosure.** The agent that answers can read the whole bound chat and the files of that project, and a question can be written to make it tell them. The read-only turn stops commands, edits and reads outside the project, not disclosure of the project.
 - **Three modes per person and topic:** review (the person approves the text before it leaves), automatic, off. A new topic starts in review.
 - **Consent at binding.** When a chat is bound to a topic the panel says what is exposed and to whom.

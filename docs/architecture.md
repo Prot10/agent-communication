@@ -1,6 +1,6 @@
 # Architecture
 
-Status: design of 6 Dec 2026. Only the [spike](spike.md) was run. Versions and tool facts were read on that day from the sources linked.
+Status on 6 Dec 2026: built and tested as [testing](testing.md) says. Versions and tool facts were read on that day from the sources linked; the chosen versions are in [decisions](decisions.md#stack).
 
 ![Architecture](diagrams/architecture.svg)
 
@@ -30,21 +30,24 @@ A mod is a Claude Code plugin made of JavaScript or TypeScript event handlers. I
 
 What the mod uses, as declared in [`mods/types/claude-code.d.ts`](https://github.com/anthropics/claude-code/blob/main/mods/types/claude-code.d.ts):
 
-- `$.prompt.submit({ text })` starts a turn once the session is idle; the model reads it as sent by the plugin, not typed by the person. With `wait: false` it should enter the running turn at its next step; in the headless [spike](spike.md) it waited for the turn to end.
+- `$.prompt.submit({ text })` starts a turn once the session is idle; the model reads it as sent by the plugin, not typed by the person. With `wait: false` it enters the running turn at its next step (headless [spike](spike.md) on 2.1.337).
 - `$.session.append` adds a row the model reads at its next request, without starting a turn.
 - `$.tool.register` gives Claude a tool.
-- `$.http.fetch` is declared with a 30 s default timeout and ten minutes at most; in the [spike](spike.md) it ended at 30 s whatever `timeoutMs` said. `$.http.stream` also exists, not tried.
+- `$.http.fetch` has a 30 s default timeout and ten minutes at most; `timeoutMs` is honoured from 2.1.333 ([spike](spike.md)). `$.http.stream` also exists, not tried.
 - `$.session.id()` returns the session id, which a binding stores.
 - `tool.check` can deny a tool call or make it ask.
-- `$.ui.open` draws the panel; `$.store` keeps data across the sessions of a machine.
+- `$.ui.open` draws the panel; `$.store` keeps data across the sessions of a machine: the device token, a cursor per chat, the drafted replies.
+- `$.ui.ask` asks the person: the consent at binding, each change of `manage`, a decision to record.
 
 A mod imports no npm package: "the one bare import allowed is `claude-code`" ([create a mod](https://code.claude.com/docs/en/plugins/mods/create)). The client core is therefore bundled into the plugin.
 
 ## Transport
 
-HTTPS long polling with a cursor, the model of Matrix [`/sync`](https://spec.matrix.org/latest/client-server-api/#syncing): the client asks for everything after its cursor and the server holds the request until something arrives. It works with `$.http.fetch`, passes any proxy, and resumes with no loss after a disconnection. [RFC 6202](https://www.rfc-editor.org/rfc/rfc6202) gives 30 seconds as a safe hold time; the mod's fetch ends at 30 s, so the server holds for less (25 s in the spike).
+HTTPS long polling with a cursor, the model of Matrix [`/sync`](https://spec.matrix.org/latest/client-server-api/#syncing): the client asks for everything after its cursor and the server holds the request until something arrives. It works with `$.http.fetch`, passes any proxy, and resumes with no loss after a disconnection. [RFC 6202](https://www.rfc-editor.org/rfc/rfc6202) gives 30 seconds as a safe hold time; the server holds for 25 s.
 
-With one server process no database notification is needed: the process that stores a message wakes the requests waiting on that topic. With several copies, each copy is told by PostgreSQL [`LISTEN/NOTIFY`](https://www.postgresql.org/docs/current/sql-notify.html), which is only a wake-up signal: the message is always read from the table by cursor.
+Every copy of the server, a single one included, is woken by PostgreSQL [`LISTEN/NOTIFY`](https://www.postgresql.org/docs/current/sql-notify.html), which is only a wake-up signal: the messages are always read from the table by cursor. Messages are numbered under one advisory lock held until commit, so the numbers follow the commit order and a reader after a cursor skips nothing.
+
+One call, `POST /v1/sync`, answers two lists. `turn`: what starts a turn in this chat, a question addressed to the person in a topic bound to it, or a reply to a message it sent; each comes again until the mod reports that its turn started. `context`: the other messages of the bound topics, appended as a row that starts no turn. A work request is in neither: the answer says "read the directory again" and the panel shows it.
 
 ## Stack
 
@@ -59,12 +62,11 @@ With one server process no database notification is needed: the process that sto
 
 Running TypeScript directly in Node excludes enums, namespaces, decorators and path aliases ([docs](https://nodejs.org/docs/latest/api/typescript.html)); the code keeps to the erasable syntax.
 
-Left for project creation, with the checks: the PostgreSQL version, the client library (`pg` 8.23.1 or `postgres` 4.2.0, npm registry) and how email is sent.
+Libraries, versions and what was set aside: [decisions](decisions.md#stack).
 
 ## Deployment
 
-- **Server**: a `docker compose` with the server image and PostgreSQL, or the server alone against a PostgreSQL the team already has. To configure: the public address and the email service that sends the sign-in codes.
-- **Client**: `/plugin marketplace add <team>/<repo>`, then `/plugin install`. It asks for the server address, then for the sign-in in the browser.
+A `docker compose` with the server image and PostgreSQL, or the server alone against a PostgreSQL the team already has; each person installs the plugin from the repository's marketplace. Steps: [deployment](deployment.md).
 
 ## Other agents, later
 
