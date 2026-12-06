@@ -1,0 +1,15 @@
+name: Task
+description: Anything else - a chore, a refactor, a release step, or a decision to make together.
+type: Task
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What and why
+      description: For a decision, the options with their cost and source, what is built today, and a recommendation.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when

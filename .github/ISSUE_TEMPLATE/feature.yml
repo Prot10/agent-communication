@@ -1,6 +1,6 @@
 name: Feature
 description: A change of behaviour or a new capability.
-labels: [enhancement]
+type: Feature
 body:
   - type: textarea
     id: need
