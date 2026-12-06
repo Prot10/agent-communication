@@ -26,6 +26,7 @@ All taken by Andrea on 6 Dec 2026 unless a row says otherwise. State of the buil
 | 18 | Shared tasks with expiring claims and a record of decisions are built, as the last block ([tasks and decisions](#tasks-and-decisions)) | README goal 4 | Design only |
 | 19 | The project is open source: the repository and its image are public (Andrea, 6 Dec 2026) | Built for any team to run | A private repository |
 | 20 | Every change reaches `main` through a pull request with green CI; no approval is required, the author may merge, by rebase only (Andrea, 6 Dec 2026) | Checks on every change without waiting for a second person | A required review by another person |
+| 21 | Work is tracked with GitHub's own issue fields: type, assignee, status, `area:*` labels, sub-issues; no project board (Andrea, 6 Dec 2026) | One place for the state of each piece of work, kept up by GitHub's automations and by agents through the `issue-tracking` skill | A Projects board beside the issues |
 
 ## Stack
 
