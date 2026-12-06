@@ -97,7 +97,11 @@ async function routeSent(
 	return route;
 }
 
-/** A reply: checked against the message it names, which gives its addressee and exchange. */
+/**
+ * A reply: checked against the message it names, which gives its addressee
+ * and exchange. The row is locked, so a result and a cancel of the same work
+ * request wait for each other.
+ */
 async function routeReply(
 	tx: Sql,
 	topicId: string,
@@ -113,7 +117,8 @@ async function routeReply(
 			exists (select 1 from messages r where r.reply_to = m.seq) as has_reply,
 			(select count(*)::int from messages x
 				where x.exchange = coalesce(m.exchange, m.seq) and x.kind = 'answer_question') as counter_questions
-		from messages m where m.seq = ${request.reply_to} and m.topic_id = ${topicId}`;
+		from messages m where m.seq = ${request.reply_to} and m.topic_id = ${topicId}
+		for update of m`;
 	if (!parent)
 		throw new Refusal(404, "not_found", "No such message in this topic.");
 	const verdict = refuseReply(request.kind, parent, me, maxCounterQuestions);

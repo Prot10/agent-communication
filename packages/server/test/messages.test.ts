@@ -428,3 +428,35 @@ test("a message waits for the one being committed, so numbers follow the order o
 	await holder;
 	assert.equal((await posting).status, 201);
 });
+
+test("a work request is cancelled or completed, never both", async () => {
+	for (let round = 0; round < 10; round++) {
+		const request = await sent(t.alice, {
+			kind: "work_request",
+			to: t.bob.id,
+			text: "Rotate the key.",
+		});
+		await t.bob.call("POST", `/v1/work-requests/${request.seq}/accept`);
+		const [cancel, result] = await Promise.all([
+			t.alice.call("POST", `/v1/work-requests/${request.seq}/cancel`),
+			send(t.bob, t.topic, {
+				kind: "work_result",
+				reply_to: request.seq,
+				outcome: "completed",
+				text: "Done.",
+			}),
+		]);
+		assert.deepEqual(
+			[cancel.status, result.status],
+			cancel.status === 200 ? [200, 409] : [409, 201],
+			`round ${round}`,
+		);
+		const [stored] = await server.sql`
+			select work_state, exists (select 1 from messages r where r.reply_to = m.seq) as has_reply
+			from messages m where seq = ${request.seq}`;
+		assert.deepEqual(
+			[stored?.work_state, stored?.has_reply],
+			cancel.status === 200 ? ["canceled", false] : ["completed", true],
+		);
+	}
+});
