@@ -25,6 +25,8 @@ export type SyncDeps = {
 export type SyncLoop = {
 	/** A turn item whose turn has started: reported with the next call, never served again. */
 	delivered(seq: number): void;
+	/** A turn of the chat completed: the next call says so, which keeps the tasks the chat holds. */
+	active(): void;
 	/** Resolves when the loop ends: the chat changed, or the token is no longer valid. */
 	done: Promise<"replaced" | "unlinked">;
 };
@@ -38,6 +40,7 @@ export const retryDelay = (failures: number, random = Math.random()): number =>
 
 export function startSync(deps: SyncDeps): SyncLoop {
 	const started = new Set<number>();
+	let isActive = false;
 
 	async function run(): Promise<"replaced" | "unlinked"> {
 		let since = await deps.cursor.read();
@@ -45,12 +48,15 @@ export function startSync(deps: SyncDeps): SyncLoop {
 		let failures = 0;
 		while (await deps.isCurrent()) {
 			const delivered = [...started];
+			const wasActive = isActive;
+			isActive = false;
 			try {
 				const response = await deps.client.sync({
 					session: deps.session,
 					since,
 					delivered,
 					ended,
+					...(wasActive ? { is_active: true } : {}),
 				});
 				for (const seq of delivered) started.delete(seq);
 				ended = undefined;
@@ -60,6 +66,7 @@ export function startSync(deps: SyncDeps): SyncLoop {
 				since = response.cursor;
 				await deps.cursor.write(since);
 			} catch (error) {
+				isActive ||= wasActive;
 				deps.report(error);
 				if (error instanceof Refused && error.status === 401) return "unlinked";
 				failures += 1;
@@ -69,5 +76,11 @@ export function startSync(deps: SyncDeps): SyncLoop {
 		return "replaced";
 	}
 
-	return { delivered: (seq) => void started.add(seq), done: run() };
+	return {
+		delivered: (seq) => void started.add(seq),
+		active() {
+			isActive = true;
+		},
+		done: run(),
+	};
 }

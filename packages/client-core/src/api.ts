@@ -4,7 +4,10 @@ import type {
 	BindRequest,
 	Created,
 	CreateSpaceRequest,
+	CreateTaskRequest,
 	CreateTopicRequest,
+	Decision,
+	DecisionsResponse,
 	DeviceStartResponse,
 	DirectoryResponse,
 	HistoryQuery,
@@ -15,8 +18,12 @@ import type {
 	MyTopicRequest,
 	PostMessageRequest,
 	PostMessageResponse,
+	RecordDecisionRequest,
 	SyncRequest,
 	SyncResponse,
+	Task,
+	TaskAction,
+	TasksResponse,
 	TopicMemberRequest,
 } from "@agentcomm/protocol";
 
@@ -149,6 +156,27 @@ export function createClient(
 		},
 		work: (seq: number, action: "accept" | "decline" | "cancel") =>
 			call<Message>("POST", `/v1/work-requests/${seq}/${action}`),
+		tasks: (topicId: string, all = false) =>
+			call<TasksResponse>(
+				"GET",
+				`${topic(topicId)}/tasks${all ? "?all=true" : ""}`,
+			),
+		addTask: (topicId: string, request: CreateTaskRequest) =>
+			call<Task>("POST", `${topic(topicId)}/tasks`, request),
+		/** `session`: the chat that claims, whose turns keep the claim. */
+		task: (id: number, action: TaskAction, session: string) =>
+			call<Task>(
+				"POST",
+				`/v1/tasks/${id}/${action}`,
+				action === "claim" ? { session } : undefined,
+			),
+		decisions: (topicId: string, q?: string) =>
+			call<DecisionsResponse>(
+				"GET",
+				`${topic(topicId)}/decisions${q ? `?${new URLSearchParams({ q })}` : ""}`,
+			),
+		recordDecision: (topicId: string, request: RecordDecisionRequest) =>
+			call<Decision>("POST", `${topic(topicId)}/decisions`, request),
 		sync: (request: SyncRequest) =>
 			call<SyncResponse>(
 				"POST",

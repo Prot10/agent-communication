@@ -68,6 +68,16 @@ test("each call starts from the cursor of the last answer, which is stored", asy
 	assert.equal(resumed.requests[0]?.since, 2);
 });
 
+test("a completed turn is said with the next call, once, and again if that call fails", async () => {
+	const run = scripted([fail, () => answer(1), () => answer(1)]);
+	run.loop.active();
+	await run.loop.done;
+	assert.deepEqual(
+		run.requests.map((request) => request.is_active),
+		[true, true, undefined, undefined],
+	);
+});
+
 test("a started turn is reported with the next call, and again if that call fails", async () => {
 	const run = scripted([() => answer(1), fail, () => answer(1)]);
 	run.loop.delivered(7);

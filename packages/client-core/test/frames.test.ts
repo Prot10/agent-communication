@@ -131,6 +131,7 @@ const directory: DirectoryResponse = {
 	me: { id: "a", name: "Alice", email: "alice@example.test" },
 	owed: [],
 	awaited: [],
+	tasks: [],
 	spaces: [
 		{
 			id: "s1",
