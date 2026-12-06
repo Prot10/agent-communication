@@ -24,6 +24,7 @@ All taken by Andrea on 6 Dec 2026 unless a row says otherwise. State of the buil
 | 16 | The device token is kept in `$.store` and obtained by linking in the browser | A mod cannot write to the OS secure storage; the file is mode 600 and the token is revocable | A token pasted into a sensitive plugin option |
 | 17 | The mod requires Claude Code 2.1.333 or later and is tested on 2.1.337 | `wait: false`, `consent`, `session.load` arrived in 2.1.333 ([changelog](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md)) | Supporting the stable channel, 2.1.332 on that day |
 | 18 | Shared tasks with expiring claims and a record of decisions are built, as the last block ([tasks and decisions](#tasks-and-decisions)) | README goal 4 | Design only |
+| 19 | The project is open source: the repository and its image are public (Andrea, 6 Dec 2026) | Built for any team to run | A private repository |
 
 ## Stack
 

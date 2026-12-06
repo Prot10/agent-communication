@@ -28,7 +28,7 @@ curl http://127.0.0.1:8080/healthz        # {"status":"ok"}
 
 Other settings and their defaults: `packages/server/src/config.ts`. A setting named `X` can come from a file named by `X_FILE`.
 
-- **The image.** `docker compose up` pulls `ghcr.io/prot10/agent-communication-server`. No image is published yet: until the first release, `docker compose up -d --build` builds it from the checkout (not tried in that form: the test builds with `npm run build:image` and lays `test/compose.test.yaml` over `compose.yaml`). The repository is private, so the published image will be too: `docker login ghcr.io` with a token that reads packages.
+- **The image.** `docker compose up` pulls `ghcr.io/prot10/agent-communication-server`. No image is published yet: until the first release, `docker compose up -d --build` builds it from the checkout (not tried in that form: the test builds with `npm run build:image` and lays `test/compose.test.yaml` over `compose.yaml`). After the first release, check on the package page that the image is public (not tried).
 - **An existing PostgreSQL** (18 or later): run the image alone with `DATABASE_URL` and `DATABASE_PASSWORD_FILE`. The server creates its tables at start. Not tried outside `compose.yaml`.
 - **Upgrade**: set `AGENTCOMM_VERSION`, `docker compose pull && docker compose up -d --wait`. Migrations run at start and only go forward: back up first.
 - **Backup**: `docker compose exec postgres pg_dump -U agentcomm agentcomm > backup.sql`. Not tried.

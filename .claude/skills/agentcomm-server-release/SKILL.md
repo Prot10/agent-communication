@@ -26,7 +26,7 @@ git push origin v0.1.0
 
 ## After
 
-- The package page shows the three tags for both platforms. The repository is private, so is the image: a team pulls it after `docker login ghcr.io`.
+- The package page shows the three tags for both platforms, and the image is public: the repository is open source.
 - On a machine that is not the build machine: `AGENTCOMM_VERSION=<version> docker compose pull && docker compose up -d --wait`, then `curl <address>/healthz`.
 
 ## The Dockerfile
