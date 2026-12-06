@@ -89,7 +89,11 @@ No source decides these; each is the smallest thing that worked. Andrea has not 
 | The plugin's tools in the answering turn | `reply` answers that question only; `history` and `directory` show that question's topic only: the one who asked may be a member of no other | Every topic of the person, as decision 11 could be read |
 | After `/clear` | The binding stays with the old chat; replies to what the old chat asked go to the chat bound to the topic; the person binds the new chat | The binding follows the chat |
 | A chat bound to two topics | Answers each topic's members from the same conversation: the consent prompt names the topic it is asked for, not the others | One topic per chat |
-| The panel | Unlink this machine, list and revoke the person's other machines; the machine's name is its hostname | |
+| The panel's account part | Unlink this machine, list and revoke the person's other machines; the machine's name is its hostname | |
+| The panel's order (6 Dec 2026) | The state in the first line ("1 reply to review, 2 work requests", or "Nothing waits on you"), then what waits for a press (drafts, work requests), the questions owed, the work accepted, the replies awaited, this chat's topic with what it exposes and to whom, the other topics, the tasks held, the account last; the minimised pane of the desktop app shows the first line alone | A list by kind of object, as the first panel was |
+| A draft edited in the panel (6 Dec 2026) | Send sends what the field shows, saved with Enter or not | Only what Enter saved: an edit not saved would stay behind unseen |
+| A server that does not answer (6 Dec 2026) | The pane says so with a "Try again"; the first sync call that works reads the directory again, which clears it | The sentence stays until the person's next press |
+| A card on the terminal (6 Dec 2026) | A rule above and below; a frame on the desktop app. Claude Code 2.1.337 cuts a field of several rows inside a frame or a padding while it has the focus | One frame on every surface |
 | Formatting | Biome's defaults (tabs, width 80) | |
 | Claude Code in the repository | 2.1.337 as a development dependency, pinned by the lockfile | `npx` at each run |
 | GitHub actions | `checkout` v7, `setup-node` v7, `docker/login-action` v4, `setup-buildx-action` v4, `setup-qemu-action` v4, `metadata-action` v6, `build-push-action` v7: the current majors on 6 Dec 2026 (GitHub releases) | |
@@ -128,7 +132,7 @@ Headless results of the two [spike](spike.md) runs:
 
 Each of these needs a person at the app. The product mod now exists: load it with the two commands of [development](development.md#run-the-mod-from-the-checkout) against a server from `compose.dev.yaml`; `spike/probe` remains for 2 and 8 ([spike](spike.md#checks-at-the-app)):
 
-1. The band above the prompt and the pane in the terminal, the desktop app and VS Code. A pane opened by an incoming message is placed only from 144 terminal columns ([reference](https://code.claude.com/docs/en/plugins/mods/reference)).
+1. The band above the prompt and the pane in the desktop app and VS Code; in a terminal they were looked at on 6 Dec 2026 ([testing](testing.md#looked-at-in-a-terminal)). A pane opened by an incoming message is placed only from 144 terminal columns ([reference](https://code.claude.com/docs/en/plugins/mods/reference)).
 2. Polling in the desktop app with the chat in the background.
 3. Linking a machine in the browser with a real mailbox.
 4. The consent prompt when a chat is bound.

@@ -7,7 +7,7 @@ Results of 6 Dec 2026 on macOS (Apple silicon), Node 26.14.0, Claude Code 2.1.33
 | Level | Command | Covers | Result |
 |---|---|---|---|
 | Unit and server | `npm test`, `npm run test:pg18` | Exchange rules, sign-in and linking with the code read from Mailpit, spaces and rights, every message rule, sync (two chats, rebinding, a lost `LISTEN` connection, two server copies), tasks and decisions, the API client, the sync loop, the frames | 63 pass on PostgreSQL 19 and on 18 |
-| Mod, no session | `npm run test:mod` | `claude plugin validate`; with `claude plugin test`: the gate (allowed and refused calls, subagents, a failing hook refuses), the tools, delivery, the panel's presses (Send, edit, Discard, Accept, Decline, mode, Unbind, Link, Unlink) | Validation passes; 14 pass |
+| Mod, no session | `npm run test:mod` | `claude plugin validate`; with `claude plugin test`: the gate (allowed and refused calls, subagents, a failing hook refuses), the tools, delivery, the panel's states as the terminal's and the desktop app's tables take them (the order, the minimised pane, the empty states, the link flow, a server that does not answer) and its presses (Send, edit, Discard, Accept, Decline, mode, Bind, Unbind, Link, Unlink, My machines, Try again) | Validation passes; 16 pass |
 | Container | `npm run test:container` | The image, `compose.yaml` with PostgreSQL 19, the health check, the unprivileged user, a sign-in by mailed code, a question and its answer through the API | 2 pass |
 | End to end | `npm run test:e2e` | Two headless Claude Code sessions with the mod: Alice's agent asks with `ask`; Bob's bound chat answers in its read-only turn; the answer starts a turn in Alice's chat | 1 pass, 5 model turns, 0.52 USD a run |
 
@@ -18,6 +18,12 @@ The end-to-end run, from the sessions' own output: Alice's agent called `ask` on
 - **A session on macOS or Linux has no Grep or Glob tool.** Claude Code leaves them out there and searches through Bash ([tools reference](https://code.claude.com/docs/en/tools-reference#glob-tool-behavior)); they come back only when the session is started with them in `--tools` or `--allowedTools`. Decision 11 allows Read, Grep and Glob and refuses Bash, so the turn that answers a colleague can open a file it knows of and cannot list or search the project. In the first end-to-end run Bob's agent tried Grep (no such tool), then Bash (refused), and answered "I don't know". Open question in [decisions](decisions.md#open).
 - The pane was not drawn again after Unlink (fixed).
 - The test kit does not show a test the options a mod passes to `$.prompt.submit` (`wait: false`, `consent`): those are covered by the [spike](spike.md) (`wait: false`, headless) and by the checks at the app.
+
+## Looked at in a terminal
+
+On 6 Dec 2026 the band and the pane were looked at in an interactive session of Claude Code 2.1.337 inside tmux (`tmux capture-pane`), against a stand-in server with fixed data: docked at 38 columns in a 110-column window and inline in a 64-column one. Seen: not linked, the link flow, a server that does not answer and its recovery, nothing waiting, replies awaited, a draft with its question, work requests (bound here, bound elsewhere), questions owed, work accepted, this chat bound in review and in automatic, bound to no topic, no topic at all, the tasks held, the machines. Tab and Enter pressed Send, Link and My machines; a draft was edited and sent to the stand-in server.
+
+Found there, and by no test: a field of several rows inside a frame or a padding shows one cut line while it has the focus, though it keeps what is typed. The cards are therefore ruled off on the terminal and framed only on the desktop app.
 
 ## Review
 
@@ -42,7 +48,7 @@ The Mac's DNS servers did not answer that day. The base images were fetched from
 
 - CI (`.github/workflows/ci.yml`) and the release workflow: the repository was not pushed.
 - `scripts/fetch-mod-types.sh` as a script. The file it names (tag `v2.1.337`) was fetched by hand, and `npm run check` passes on it.
-- The mod in an interactive session: the band, the pane, the consent prompt, a press on a real surface. `claude plugin test` fires the presses on the mod's own tree, not on a screen.
+- The pane in the desktop app and in VS Code, the consent prompt, a press with the mouse: an agent cannot look at Claude's own window, so what the desktop app draws is known from the declarations and from the test kit's desktop table, not from the screen. `claude plugin test` fires the presses on the mod's own tree, not on a screen.
 - Linking a machine with a real mailbox and a real browser.
 - Installing the plugin from the marketplace.
 - The frame of a question was not measured as planned (10 headless runs per wording, counting answers, refusals and refused calls): one wording was used, and it worked in the two end-to-end runs.
