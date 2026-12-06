@@ -1,0 +1,44 @@
+---
+name: agentcomm-tests
+description: Run and write the tests of Agent Communication at each level - server tests on PostgreSQL 19 and 18, the mod under `claude plugin test`, the container, two headless Claude Code sessions end to end - and read their failures. Use before committing, when a test fails, when adding a route, a tool or a rule, or when asked what is covered and what was never tried.
+---
+
+# Tests of Agent Communication
+
+What each level covers, the last results and what was never tried: `docs/testing.md`. Keep that page true: change it in the commit that changes a result.
+
+| Level | Command | Needs |
+|---|---|---|
+| Lint, types | `npm run check` | `scripts/fetch-mod-types.sh` once |
+| Unit and server | `npm test`, `npm run test:pg18` | `compose.dev.yaml` up (with `--profile pg18` for 18) |
+| Mod | `npm run test:mod` | Nothing: no session, no network |
+| Container | `npm run test:container` | Docker; ports 18080 and 18025 free |
+| End to end | `npm run test:e2e` | Docker, a Claude Code login; spends model turns (0.52 USD on 6 Dec 2026) |
+
+Run the first three before every commit. Run the container test when `packages/server`, `compose.yaml` or the Dockerfile changed. Run the end-to-end test when delivery, the gate, the frames or a tool changed, and say what it cost.
+
+## Writing a server test
+
+- `packages/server/test/helpers.ts`: `start()` gives a server on a database of its own, `team(server)` gives Alice (admin and owner), Bob and Carol in one topic, `send(from, topic, message)` posts a message.
+- Test through the routes, as a client does. Reach into the database only to move time (`update tasks set lease_until = …`): the database's clock is the only one.
+- Only an invited address can sign in: an outsider is someone invited to another space.
+- A new migration changes the list and the table count in `test/db.test.ts`.
+
+## Writing a mod test
+
+- Files in `packages/claude-mod/plugin/tests/`; `fixtures/world.ts` is the world beneath the mod: a store, a clock, one chat in a project folder and a fake server (`world.answer` gives a test's own answer to a call, `world.sync(response)` answers the held sync call).
+- The tests run the built `hooks/register.js`, not `src/`: `npm run test:mod` builds first; `claude plugin test plugin` alone tests the old build.
+- A test sees what the mod did only through events: the server's calls, the prompts submitted, the rows appended, the tree a mount drew. It does not see the options of `$.prompt.submit` (`wait`, `consent`).
+- Rules of the kit and its traps: skill `agentcomm-mod`.
+
+## Reading an end-to-end failure
+
+- Each session's whole output is a `.jsonl` file whose path the test prints. Read the `tool_use` and `tool_result` lines first: a refused call names the plugin that refused it.
+- "turn 1 did not complete" with no error text: the session cannot reach the model. Check the network and the login before the code.
+- The model's wording varies: assert on the server's rows and on a fact in the answer, never on a sentence.
+
+## Lessons
+
+- 6 Dec 2026: a headless session on macOS has no Grep or Glob tool, so the read-only turn cannot search the project (`docs/decisions.md`, Open). The end-to-end test lets Bob's chat read the file in a turn of his own first.
+- 6 Dec 2026: the image's user shows as `65532` in `docker inspect`, not `nonroot`.
+- 6 Dec 2026: with a dead DNS the image was still built by loading the two base images by hand and building the Dockerfile without its `# syntax` line and digests; `docs/testing.md` says so. Say it again whenever a result was obtained that way.
