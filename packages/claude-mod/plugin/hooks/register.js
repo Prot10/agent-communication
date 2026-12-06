@@ -1141,6 +1141,14 @@ async function openPane($, chat, tab) {
 }
 /** Runs what a press asked for and reads the server again; a failure becomes the panel's notice. */
 const press = ($, chat, act = async () => void 0) => () => act().then(() => refresh($, chat)).catch((error) => failed($, chat, error));
+/** Puts the link code on the clipboard of the surface that pressed; says so when it did not reach one. */
+async function copyCode($, code, surface) {
+	const copied = await $.ui.copy({
+		text: code,
+		surface
+	});
+	$.ui.toast(copied.isCopied ? "Code copied" : `Could not copy the code (${copied.reason}): type it by hand.`);
+}
 const isWaitingWork = (message) => message.kind === "work_request" && message.work_state === "submitted";
 const isWork = (message) => message.kind === "work_request";
 /** The machines of this person, read when the pane asks for them. */
@@ -1401,17 +1409,25 @@ async function pane($, e, chat, serverUrl) {
 	const { Text, Button, Input, Select, Link, Progress, column, dim, row, pill, frame, tabs, headline, line, card, tagOf, answers, message, draftTag, addressed, review, request } = cards($, e, chat);
 	const page = (...children) => column("md", children);
 	const notice = chat.problem ? [frame("error", [line(chat.problem, "error")])] : [];
-	if (chat.link) return page(headline("Link this machine"), column("sm", [
-		row(line("1. Open"), Link({ href: chat.link.url })),
-		line("2. Type this code:"),
-		Text({
-			size: "title",
-			weight: "bold",
-			mono: true,
-			children: [chat.link.userCode]
-		}),
-		line("3. Type your email address, then the code mailed to it.")
-	]), Progress({ label: "Waiting for your approval" }));
+	if (chat.link) {
+		const code = chat.link.userCode;
+		return page(headline("Link this machine"), column("sm", [
+			row(line("1. Open"), Link({ href: chat.link.url })),
+			line("2. Type this code:"),
+			Text({
+				size: "title",
+				weight: "bold",
+				mono: true,
+				children: [code]
+			}),
+			row(Button({
+				key: "copy-code",
+				label: "Copy code",
+				onPress: (pressed) => copyCode($, code, pressed.surface)
+			})),
+			line("3. Type your email address, then the code mailed to it.")
+		]), Progress({ label: "Waiting for your approval" }));
+	}
 	if (!chat.client) return page(...notice, headline("Not linked yet"), line(`Link this machine to ${serverUrl} to ask your colleagues' agents and to let yours answer theirs. You sign in with a code sent to your email address.`), row(Button({
 		key: "link",
 		label: "Link this machine",
