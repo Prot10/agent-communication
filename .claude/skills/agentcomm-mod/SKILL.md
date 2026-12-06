@@ -16,7 +16,9 @@ description: Change the Claude Code plugin of Agent Communication (packages/clau
 | `sync.ts` | Token and cursor in `$.store`, the sync loop, delivery into the chat |
 | `gate.ts` | The read-only turn (decision 11) |
 | `tools.ts` | The tools and their descriptions |
-| `panel.ts` | The band above the prompt and the pane |
+| `shapes.ts` | The topics' colours (`tagger`) and the shapes every surface is drawn with (`pill`, `frame`, `card`, `tabs`) |
+| `panel.ts` | The band above the prompt, the pane, the hint line, and `cards`: the cards and presses they share with the transcript |
+| `rows.ts` | The agent's `ask` and `reply` calls as cards in the transcript |
 | `../client-core/src/frames.ts` | The text a message arrives in |
 
 ## Rules that are decisions
@@ -103,6 +105,36 @@ The pane must be right on `terminal` and on `desktop`: use only the elements bot
 - `placement: "widget"` is the minimised pane: draw the state and nothing to press.
 - Buttons: the default one is filled (secondary fill, control height); `variant: "primary"` is the app's primary fill; `plain` is a bare label with a ghost hover, and ignores `variant`; `dimColor` is the secondary text colour until hovered.
 
+## The chat's own surfaces (issue 11, 6 Dec 2026)
+
+Andrea: what the main chat shows besides the pane must be clear and actionable, with buttons where they are needed. One design: every surface draws the cards of `cards()` in `panel.ts`, from the shapes of `shapes.ts`.
+
+| Surface | What the mod draws there | Presses |
+|---|---|---|
+| Band (`AbovePrompt`) | The first thing to settle as its card, cut to three lines: a draft, else a work request this chat answers; under it the counts when more waits. Nothing while the pane is shown (`$.ui.panes()`) | Send, Edit (opens the pane on the field), Discard; Accept, Decline; Open panel |
+| Transcript, `ToolUse` of `ask` | The Waiting tab's card: "Your question", `Waiting` then `Answered` (the number is read back from the tool's answer with `askedSeq`) | None |
+| Transcript, `ToolUse` of `reply` | The draft's card while the draft exists, then one dim line: sent, or discarded | Send, Edit, Discard |
+| Transcript, `ToolResult` of both | An empty Box: the card says what the result says | |
+| Toast (`$.ui.toast`) and `$.ui.notify` | `announce` in `chat.ts`: an answer or a result arrived, a work request this chat answers, a draft waits. The notification is skipped when `$.state.get({ plugin: "engine", key: "focus" })` says `focused` | A toast is text only |
+| Hint line (`PromptHint`, `tail`) | "Agent Communication: waiting on Bea and Luca" | None; the terminal alone draws a `tail` |
+
+What the declarations of 2.1.337 give outside the pane, with their lines in `.tools/claude-code-types/claude-code.d.ts`:
+
+| Surface | Holds | Where |
+|---|---|---|
+| `AbovePrompt` (15740), `AbovePromptList` | Any tree: Box, Text, Button, Input, colours; the person focuses it with ctrl+x tab or a click and collapses it; taller than `maxRows`, it scrolls | Every surface |
+| `ToolUse` (15178), `ToolResult` (15246) | Any tree in the row's place; props give `tool`, `input`, `isRunning`, `isErrored`, `output`; pass when `isExpanded` | Every surface; mobile wants plain Text or a bordered Box |
+| `UserMessage` (15033) | Any tree; `origin` says whose prompt it is | Every surface, but never for the mod's own prompt (below) |
+| `$.ui.place` (3450) and `Placed` (16201) | A row of the mod's at the transcript's end, display only, gone on resume | Every surface |
+| `$.session.append` with a `name` (16519) | A named row drawn at `{ plugin, component }` | Terminal only |
+| `$.ui.toast` (3332; options 20590) | Text, 4 s by default; `place: "bar"` with `key` and `priority` for one line on the notification bar | A box over the transcript's top right corner in the terminal; headless and remote hosts get the text |
+| `$.ui.notify` (3355; options 9873) | Text and a title, through the person's notification channel; `delayMs` with `untilBack` for someone who left, on a host | `no-channel` inside tmux |
+| `$.ui.status` (3379) | One pinned text line a plugin | Terminal: warning colour, a warning sign and the plugin's name before it |
+| `PromptHint` (15605) | `tail`: dim text at the end of the hint line; or a rewrite of the line | `tail` on the terminal only |
+| `StatusLine` (15651), `Placeholder` (15698), `Welcome`, `SessionMode` | Text, or Box, Text and Link for the status line; never the keys | Terminal only |
+| `BesidePrompt` (15883) | Box, Text and Client in a small cell right of the prompt; no keys | Fullscreen terminal and desktop |
+| `$.ui.ask` (3307) | The engine's own question dialog, 2 to 4 options | Rejects headless |
+
 ## Seeing the panel
 
 - **Terminal.** Start a stand-in server that answers `/v1/directory`, `/v1/me` and `/v1/sync` with fixed data, then in a folder already trusted (the CLI asks to trust this checkout, and only the person answers that): `AGENTCOMM_TOKEN=x node_modules/.bin/claude --plugin-dir packages/claude-mod/plugin --settings '{"pluginConfigs":{"agent-communication":{"options":{"server_url":"http://127.0.0.1:8099"}}}}'` inside `tmux new-session -d -x 110 -y 50`. `tmux send-keys '/agentcomm' Enter`, then `tmux capture-pane -p` (`-e` for the colours). Tab and Enter press. A `--plugin-dir` session reloads the module by itself when the bundle is rebuilt. Without `AGENTCOMM_TOKEN` it shows the link flow.
@@ -111,6 +143,14 @@ The pane must be right on `terminal` and on `desktop`: use only the elements bot
 - **The installed copy.** Installed from this checkout as a directory marketplace, the plugin is read from its folder, `packages/claude-mod/plugin` (`claude plugin list --json`: `readFromFolder`); the copy under `~/.claude/plugins/cache/` is not what runs and is not refreshed. `claude plugin update` answers "nothing to update", and `plugin marketplace update` refreshes the listing only. A new build is picked up with `/reload-plugins` in the open chat, or in a new chat: `npm run build -w @agentcomm/claude-mod` first. So a broken bundle in the working tree is what the person's chat loads next: build only what passes `npm run test:mod`.
 
 ## Lessons
+
+- 6 Dec 2026: **a mod cannot draw the row of its own prompt.** For the `UserMessage` row of a text the mod sent with `$.prompt.submit`, Claude Code 2.1.337 skips that mod's `ui.render` hooks, at the submit and at every later redraw; the debug log says `ui.render skipped: re-entry (the plugin's own code raised it; origin agent-communication)`. The person's own prompts and the tool rows reach the same hooks. So a colleague's message stays the frame the agent reads. Ways out, none taken: a `Placed` row beside the frame (it would say the message twice), a shorter frame with the handling rules in a `$.session.append` row (changes client-core and what the security notes say of the frame).
+- 6 Dec 2026: `$.ui.status` is not a quiet label: the terminal draws it in the warning colour behind a warning sign and the plugin's name, and it stays after a hot reload until the session ends. The quiet place is `tail` on `PromptHint`.
+- 6 Dec 2026: a row of the transcript the mod draws needs its own blank line above and two columns of indent on the terminal (`marginTop: 1`, `paddingLeft: 2`), or it sticks to the row before and to the left edge. The result's row is a separate site, `ToolResult`: an empty Box takes it away.
+- 6 Dec 2026: a button in the transcript takes no key, and the terminal outside fullscreen has no pointer: there the band is where the person presses (ctrl+x tab, Tab, Enter). Rows already printed were drawn again at a resize, not when the mod was rebuilt.
+- 6 Dec 2026: the band's hook must pass (`next(e)`) while the pane is shown, or the same card stands twice on screen; closing the pane draws the band again, docked and inline.
+- 6 Dec 2026, test kit: answer `ui.toast`, `ui.notify`, `ui.panes` and `state.get` for `{ plugin: "engine" }` (its answer is `{ value: { value, version } }`) beneath the mod, as `fixtures/world.ts` does; a test's `on(...)` must be registered before its first call on `$`; a hook that passed draws nothing, so give `ui.render` a stub beneath the mod to see that it passed.
+- 6 Dec 2026, scratch session: `--debug-file <path>` shows which hook settled or was skipped for each drawing. The agent's own tools need `--allowedTools mcp__agent-communication__ask` there, since nobody answers the permission prompt. Type a long prompt and send Enter as a second `send-keys`, or the Enter is taken as part of the paste. Never `pkill -f "node server.mjs"`: other servers on this Mac match; keep the stand-in's pid.
 
 - 6 Dec 2026: on macOS and Linux a session has no Grep or Glob tool (Claude Code searches through Bash there). The gate still names them for sessions that have them; the frame says "where this session has them".
 - 6 Dec 2026: Rolldown's output passes the validator; the bundle must be rebuilt before `claude plugin test`, which runs the bundle.
