@@ -1,0 +1,21 @@
+name: Decision
+description: A choice with no source yet; a person decides it, and it goes into docs/decisions.md.
+labels: [decision]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+    validations:
+      required: true
+  - type: textarea
+    id: options
+    attributes:
+      label: Options
+      description: Each option with its cost, its source, and what is built today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal

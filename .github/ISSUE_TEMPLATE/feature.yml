@@ -1,0 +1,23 @@
+name: Feature
+description: A change of behaviour or a new capability.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: Need
+      description: Who needs what, and why. Not the solution yet.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: How it could work, and which decision in docs/decisions.md it touches.
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: What is true, and which test shows it.
+    validations:
+      required: true

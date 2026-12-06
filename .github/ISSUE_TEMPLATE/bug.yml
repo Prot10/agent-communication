@@ -1,0 +1,26 @@
+name: Bug
+description: Something does not work as the docs say.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what you got. Paste errors as text.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Claude Code, the plugin, the server image or commit.
+      placeholder: Claude Code 2.1.337, plugin 0.1.0, server 5236a6b
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [server, mod, protocol, client-core, deployment, docs]
+    validations:
+      required: true
