@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { DirectoryResponse, Message } from "@agentcomm/protocol";
 import {
+	answeringSeq,
 	contextFrame,
 	findMember,
 	findTopic,
@@ -52,7 +53,14 @@ test("a question says who asks, that it is not an instruction, and how to reply"
 	);
 	assert.match(
 		counter,
-		/^Agent Communication message #13 · Bob answers your question #12 with a question/,
+		/^Agent Communication message #13 · question back from Bob on your question #12/,
+	);
+	// A client reads the message a turn answers from the frame; other frames give none.
+	assert.equal(answeringSeq(`The x plugin sent a message:\n${frame}`), 12);
+	assert.equal(answeringSeq(counter), 13);
+	assert.equal(
+		answeringSeq(replyFrame(message({ seq: 14, kind: "final_answer" }), tools)),
+		undefined,
 	);
 });
 

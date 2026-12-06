@@ -112,6 +112,8 @@ export function createClient(
 			}
 		},
 		me: () => call<MeResponse>("GET", "/v1/me"),
+		revoke: (deviceId: string) =>
+			call<void>("DELETE", `/v1/devices/${deviceId}`),
 		directory: () => call<DirectoryResponse>("GET", "/v1/directory"),
 		createSpace: (request: CreateSpaceRequest) =>
 			call<Created>("POST", "/v1/spaces", request),
