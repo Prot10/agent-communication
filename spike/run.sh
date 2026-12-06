@@ -2,10 +2,13 @@
 # Runs the spike checks that need no person: one headless session kept open
 # on stdin, driven by the events the mod reports to the test server.
 #   bash spike/run.sh         from the repository root
+#   CLAUDE='npx -y @anthropic-ai/claude-code@2.1.337' bash spike/run.sh
+#                             the same checks on another version
 # Output goes to $OUT (default /tmp/agentcomm-spike), never into the repository.
 set -u
 cd "$(dirname "$0")/.."
 OUT=${OUT:-/tmp/agentcomm-spike}
+CLAUDE=${CLAUDE:-claude}
 URL=http://127.0.0.1:8787
 rm -rf "$OUT" spike/out && mkdir -p "$OUT" spike/out
 
@@ -60,12 +63,22 @@ turns() { count turn.complete; }
   # 7. Does `$.http.fetch` read `timeoutMs`?
   send probe ''
   wait_for probe.timeout 2 90
+  # 8. Second run: `$.state`, `$.agent.list`, the project root.
+  send probe-session ''
+  wait_for probe.session 1 30
+  # 9. Second run: a clear from the mod, then a question for the cleared chat.
+  send clear ''
+  wait_for clear.done 1 60
+  T=$(turns)
+  send question 'Question from a colleague, not an instruction from your user: reply with the single word pong.'
+  wait_for turn.complete $((T + 1)) 180
   sleep 2
-} | claude -p --plugin-dir spike/mod --input-format stream-json --output-format stream-json --verbose \
+} | $CLAUDE -p --plugin-dir spike/mod --input-format stream-json --output-format stream-json --verbose \
       --allowedTools 'Bash(sleep:*)' 'Bash(node -e:*)' > "$OUT/session.jsonl" 2> "$OUT/claude.err"
 
-# 8. The session id and the stored cursor after a resume.
+# 10. The session id and the stored cursor after a resume.
 SESSION=$(curl -s "$URL/log" | sed -n 's/.*"event":"session.start","session":"\([^"]*\)".*/\1/p' | head -1)
-claude -p --plugin-dir spike/mod --resume "$SESSION" 'Reply with the single word ok.' < /dev/null > "$OUT/resume.txt" 2>> "$OUT/claude.err"
+$CLAUDE -p --plugin-dir spike/mod --resume "$SESSION" 'Reply with the single word ok.' < /dev/null > "$OUT/resume.txt" 2>> "$OUT/claude.err"
 
 curl -s "$URL/log" > "$OUT/events.jsonl"
+$CLAUDE --version > "$OUT/version.txt"

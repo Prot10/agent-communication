@@ -1,7 +1,9 @@
 // Spike, not the product: tries the mod calls listed in docs/decisions.md,
 // "To try before building". Signatures are those of
 // https://github.com/anthropics/claude-code/blob/main/mods/types/claude-code.d.ts
-// read on 6 Dec 2026 (Claude Code 2.1.325).
+// read on 6 Dec 2026. The first run was on Claude Code 2.1.325, which lacks
+// the calls added in 2.1.333 (`wait: false`, `timeoutMs`, `session.load`);
+// the second run, on 2.1.337, adds the probes marked "second run".
 //
 // The test server (spike/server.mjs) holds GET /sync until a message is
 // queued, and records what this mod reports at POST /log.
@@ -14,6 +16,8 @@ const HOLD_SECONDS = 25
 // The name `$.tool.register` answers for the tool `ask` of this plugin.
 const ASK_TOOL = 'mcp__agentcomm-spike__ask'
 const READ_ONLY = "This turn answers a colleague's question and is read-only."
+// Second run: a value held by the host for the session (`$.state`).
+const PROBE_STATE = { plugin: 'agentcomm-spike', key: 'probe' }
 
 const state = {
   server: DEFAULT_SERVER,
@@ -47,6 +51,8 @@ async function deliver($, message) {
     return
   }
   if (message.kind === 'probe') return probeTimeouts($)
+  if (message.kind === 'probe-session') return probeSession($)
+  if (message.kind === 'clear') return clearSession($)
   // Test only: is a prompt held back while another fetch of the mod waits?
   if (message.kind === 'busy-question') void $.http.fetch(`${state.server}/hold?seconds=15`).catch(() => {})
   if (message.kind === 'question' || message.kind === 'question-bare') state.isQuestionWaiting = true
@@ -56,8 +62,30 @@ async function deliver($, message) {
   // Test only: without the plugin's frame the model does try the tools, which
   // is what exercises the `tool.check` hook. The product never does this.
   if (message.kind === 'question-bare') args.asUser = true
+  await log($, 'submit.call', { id: message.id, kind: message.kind })
   const answer = await $.prompt.submit(args)
   await log($, 'submit.done', { id: message.id, kind: message.kind, origin: answer.origin })
+}
+
+// Second run: what the gate of the product needs to read.
+async function probeSession($) {
+  const written = await $.state.set(PROBE_STATE, { turn: 'abc' })
+  const read = await $.state.get(PROBE_STATE)
+  const agents = await $.agent.list()
+  await log($, 'probe.session', {
+    stateSet: written,
+    stateGet: read,
+    agents: agents.length,
+    root: await $.session.root(),
+    cwd: await $.session.cwd(),
+  })
+}
+
+// Second run: `{ messages: [] }` clears, as `/clear` does.
+async function clearSession($) {
+  const before = await $.session.id()
+  const answer = await $.session.load({ messages: [] })
+  await log($, 'clear.done', { before, answer, after: await $.session.id() })
 }
 
 // Does `$.http.fetch` read `timeoutMs`, below and above its 30 s default?
@@ -90,6 +118,9 @@ async function poll($, session) {
       cursor = body.cursor
       for (const message of body.messages) {
         try {
+          // Second run: does the loop of the old chat still run after a clear?
+          const now = await $.session.id()
+          if (now !== session) await log($, 'poll.session.changed', { started: session, now })
           await deliver($, message)
         } catch (error) {
           await log($, 'deliver.error', { id: message.id, error: String(error) })
@@ -140,8 +171,12 @@ export function register(on) {
   // runs. `isReadOnly` is absent when the tool cannot say, read as a write.
   on('tool.check', async ($, e, next) => {
     if (state.answeringTurn === null || e.agentId !== undefined) return next(e)
-    if (e.isReadOnly === true || e.tool === ASK_TOOL) return next(e)
-    await log($, 'tool.check.denied', { tool: e.tool, turn: state.answeringTurn })
+    if (e.isReadOnly === true || e.tool === ASK_TOOL) {
+      // Second run: the fields a path check would read.
+      await log($, 'tool.check.passed', { tool: e.tool, input: Object.keys(e.input ?? {}), agentId: e.agentId })
+      return next(e)
+    }
+    await log($, 'tool.check.denied', { tool: e.tool, turn: state.answeringTurn, input: Object.keys(e.input ?? {}) })
     return { decision: 'deny', reason: READ_ONLY }
     // Without a `.catch` a hook that fails is absent, and the call would go on.
   }).catch(($, e, next) => (next.called ? next(e) : { decision: 'deny', reason: READ_ONLY }))
@@ -162,7 +197,15 @@ export function register(on) {
   on('turn.complete', async ($, e, next) => {
     const done = await next(e)
     if (e.turnId === state.answeringTurn) state.answeringTurn = null
-    await log($, 'turn.complete', { turn: e.turnId })
+    await log($, 'turn.complete', { turn: e.turnId, reason: e.reason, answer: String(e.answer).slice(0, 120) })
     return done
+  })
+
+  // Second run: what a clear, a resume or a branch reports.
+  on('session.load', async ($, e, next) => {
+    const before = await $.session.id()
+    const loaded = await next(e)
+    await log($, 'session.load', { before, loaded, id: e.id, rows: e.messages?.length })
+    return loaded
   })
 }

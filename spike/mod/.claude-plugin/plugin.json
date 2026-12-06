@@ -1,5 +1,6 @@
 {
   "name": "agentcomm-spike",
-  "version": "0.0.1",
-  "description": "Throwaway mod that tries the Claude Code mod calls the design rests on, against the local test server in spike/server.mjs."
+  "version": "0.0.2",
+  "description": "Throwaway mod that tries the Claude Code mod calls the design rests on, against the local test server in spike/server.mjs.",
+  "types": "./types/index.d.ts"
 }

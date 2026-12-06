@@ -1,0 +1,5 @@
+{
+  "name": "agentcomm-probe",
+  "version": "0.0.1",
+  "description": "Throwaway mod for the checks that need a person at the app: the band, the pane, the consent prompt, a notification, polling in the background and /clear."
+}

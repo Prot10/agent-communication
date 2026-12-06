@@ -79,11 +79,11 @@ Invitation emails, a standing rule that accepts work requests, a web admin page,
 ## Checked on 6 Dec 2026
 
 - [Commonly](https://github.com/Team-Commonly/commonly) and [Buzz](https://github.com/block/buzz) were compared with decision 1, from README and source, not run. Commonly has accounts, tasks with leases and a gate on incoming requests, but no binding of a topic to a person's chat and no review of an answer before it leaves; it reaches an open session only through channels, a research preview. Buzz starts its own agent process and never delivers into a person's open chat. Decision 1 stands.
-- The [spike](spike.md) ran Claude Code 2.1.325 against the type declarations of 2.1.337. `wait: false` and `timeoutMs` did not exist in 2.1.325, so its two "differs from the declarations" results say nothing about them. It is run again on 2.1.337 before the mod is built.
+- The first [spike](spike.md) ran Claude Code 2.1.325 against the type declarations of 2.1.337. `wait: false` and `timeoutMs` did not exist in 2.1.325, so its two "differs from the declarations" results said nothing about them. Run again on 2.1.337, both work: a final answer entered the turn that was running, and a fetch honoured its timeout.
 
 ## To try
 
-Headless results of the first spike ([spike](spike.md)):
+Headless results of the two [spike](spike.md) runs:
 
 | Point | Result |
 |---|---|
@@ -91,8 +91,10 @@ Headless results of the first spike ([spike](spike.md)):
 | `$.session.id()` stays the same after `--resume` | Works |
 | `tool.check` makes a turn started by the mod read-only | Works |
 | `$.session.append` delivers the context row at the next turn | Works |
+| A reply sent with `wait: false` enters the running turn | Works headless on 2.1.337 |
+| A mod clears the chat with `$.session.load` | Refused headless |
 
-Each of these needs a person at the app:
+Each of these needs a person at the app; `spike/probe` is the mod to do 1, 2, 4, 6 and 8 with ([spike](spike.md#checks-at-the-app)):
 
 1. The band above the prompt and the pane in the terminal, the desktop app and VS Code. A pane opened by an incoming message is placed only from 144 terminal columns ([reference](https://code.claude.com/docs/en/plugins/mods/reference)).
 2. Polling in the desktop app with the chat in the background.
