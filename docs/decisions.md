@@ -111,7 +111,6 @@ Invitation emails, a standing rule that accepts work requests, a web admin page,
 - **Searching the project in the read-only turn.** Decision 11 allows Read, Grep and Glob and refuses Bash. On macOS and Linux a session has no Grep or Glob tool: Claude Code searches through Bash there ([tools reference](https://code.claude.com/docs/en/tools-reference#glob-tool-behavior)). The answering agent can therefore open a file it knows of and cannot list or search the folder ([testing](testing.md#found-by-the-tests)). Options: (a) the plugin gets two read-only tools of its own, to list and to search files inside the project folder, built on `$.fs`: keeps "no Bash", about 100 lines, slower than `grep`; (b) allow the Bash calls the engine marks read-only, as the spike did: `find` and `grep` work, and the gate then rests on the engine's judgement of a shell command; (c) leave it: the chat answers from its conversation and from files it can name. Built today: (c), as decision 11 is written. Proposed: (a).
 - **The binding after `/clear`** (table above): stay with the old chat, as built, or follow the chat.
 - The name. Repository and plugin keep `agent-communication`.
-- `AUTHORS` lacks Giulio's and Marco's full names.
 - Hosting inside an organisation (README goal 5): the questions for its IT are in [deployment](deployment.md#inside-an-organisation); none was answered for a real deployment yet.
 
 ## Checked on 6 Dec 2026
