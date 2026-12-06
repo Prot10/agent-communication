@@ -9,7 +9,7 @@ The rules for people are in `CONTRIBUTING.md`; this is the same flow for an agen
 
 ## Steps
 
-1. Find or open the issue: `gh issue list --label "area: mod"`, `gh issue view <n>`. No issue, no change: open one with the matching form (`gh issue create --template bug.yml`).
+1. Find or open the issue: `gh issue list --label "area: mod"`, `gh issue view <n>`. No issue, no change: open one with the matching form (`gh issue create --template bug.yml`). Move it on the board (project 2 of `Prot10`) to In progress when you start and In review when the PR is open.
 2. Branch from an up-to-date `main`: `git switch main && git pull --ff-only && git switch -c fix/<n>-<words>`. Never a name starting with `claude`.
 3. Work and commit in semantic blocks (`feat(server): …`). Read `git diff --cached` before each commit. Run the checks of `CLAUDE.md` before each one.
 4. Push the branch and open the PR: `gh pr create --fill --body "Closes #<n> …"`, following `.github/pull_request_template.md`. Report what was not tried.
