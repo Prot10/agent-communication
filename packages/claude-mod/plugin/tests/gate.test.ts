@@ -36,8 +36,9 @@ const RUNNING: AgentInfo = {
 /**
  * Beneath the mod: the usual permission check allows, and every path exists
  * but the one named "missing". Claude Code hands `fs.stat` a relative path
- * already resolved against its working directory: here any path outside the
- * test's own folders is such a one, and stands in the project's `src` folder.
+ * already resolved against its working directory, which is wherever the tests
+ * run (on CI, under /home/runner): any path outside the folders the tests name,
+ * /work and /etc, is such a one, and stands in the project's `src` folder.
  */
 function beneath(on: On, agents: () => AgentInfo[] = () => []) {
 	on("agent.list", () => ({ value: agents() }));
@@ -46,7 +47,7 @@ function beneath(on: On, agents: () => AgentInfo[] = () => []) {
 	on("turn.complete", () => ({ text: "" }));
 	on("fs.stat", (_$, e) => {
 		if (e.path.includes("missing")) throw new Error("fs.stat failed: ENOENT");
-		const path = /^\/(work|etc|home)\//.test(e.path)
+		const path = /^\/(work|etc)\//.test(e.path)
 			? e.path
 			: `${ROOT}/src/resolved`;
 		return {
