@@ -609,7 +609,7 @@ test(
 );
 
 test(
-	"a machine is linked by a code the person types in the browser, and unlinked by a press",
+	"a machine is linked by a code the person types or copies with a press, and unlinked by a press",
 	OPTIONS,
 	async ($, on) => {
 		const server = world(on, {});
@@ -624,6 +624,16 @@ test(
 			},
 		}));
 		let isApproved = false;
+		let isCopied = true;
+		const copies: { text: string; surface?: string }[] = [];
+		on("ui.copy", (_$, e) => {
+			copies.push({ text: e.text, surface: e.surface });
+			return {
+				value: isCopied
+					? { isCopied: true }
+					: { isCopied: false, reason: "no-clipboard" },
+			};
+		});
 		server.answer = ({ path }) => {
 			if (path === "/v1/device/start")
 				return {
@@ -682,6 +692,15 @@ test(
 		);
 		expect((await pane.find({ type: "Progress" }))?.props.label).toBe(
 			"Waiting for your approval",
+		);
+
+		await pane.press({ key: "copy-code" });
+		expect(copies).toEqual([{ text: "BCDF-GHJK", surface: "terminal" }]);
+		expect(server.toasts.at(-1)).toBe("Code copied");
+		isCopied = false;
+		await pane.press({ key: "copy-code" });
+		expect(server.toasts.at(-1)).toBe(
+			"Could not copy the code (no-clipboard): type it by hand.",
 		);
 
 		await server.clock.advance(5000);
