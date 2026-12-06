@@ -83,6 +83,7 @@ No source decides these; each is the smallest thing that worked. Andrea has not 
 | Where the plugin's tools run | `reply`, `history`, `directory` ahead of the permission check (an answering turn has nobody to prompt); `ask`, `note`, `bind`, `manage`, `task`, `decision` under the chat's own permissions | All under the chat's permissions |
 | Setting up spaces and topics | A `manage` tool (create a space, invite, create a topic, change a member, set the card); the person confirms each change in a prompt, except their own card | A web admin page, not in the first version |
 | Deliveries into one chat | One at a time: a reply waits while the chat answers another colleague | |
+| The plugin's tools in the answering turn | `reply` answers that question only; `history` and `directory` show that question's topic only: the one who asked may be a member of no other | Every topic of the person, as decision 11 could be read |
 | After `/clear` | The binding stays with the old chat; replies to what the old chat asked go to the chat bound to the topic; the person binds the new chat | The binding follows the chat |
 | A chat bound to two topics | Answers each topic's members from the same conversation: the consent prompt names the topic it is asked for, not the others | One topic per chat |
 | The panel | Unlink this machine, list and revoke the person's other machines; the machine's name is its hostname | |
@@ -90,7 +91,7 @@ No source decides these; each is the smallest thing that worked. Andrea has not 
 | Claude Code in the repository | 2.1.337 as a development dependency, pinned by the lockfile | `npx` at each run |
 | GitHub actions | `checkout` v7, `setup-node` v7, `docker/login-action` v4, `setup-buildx-action` v4, `setup-qemu-action` v4, `metadata-action` v6, `build-push-action` v7: the current majors on 6 Dec 2026 (GitHub releases) | |
 
-Known limits: a reply to a chat that was closed waits until that chat is resumed; the panel can miss a change of the directory for one hold (25 s) and reads it again when opened; the cursors of ended chats stay in `$.store`.
+Known limits: the start of a turn reaches the server with the chat's next call, so a chat closed within 25 s of it gets the question again when resumed; a question whose answering turn was stopped is answered from a later turn of the person; the folder the read-only turn reads is the session's at each call, also after `/cd`; a mod loaded outside this one can serve a tool before the gate sees the call; a reply to a chat that was closed waits until that chat is resumed; the panel can miss a change of the directory for one hold (25 s) and reads it again when opened; the cursors of ended chats stay in `$.store`.
 
 ## Not in the first version
 

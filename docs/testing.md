@@ -6,10 +6,10 @@ Results of 6 Dec 2026 on macOS (Apple silicon), Node 26.14.0, Claude Code 2.1.33
 
 | Level | Command | Covers | Result |
 |---|---|---|---|
-| Unit and server | `npm test`, `npm run test:pg18` | Exchange rules, sign-in and linking with the code read from Mailpit, spaces and rights, every message rule, sync (two chats, rebinding, a lost `LISTEN` connection, two server copies), tasks and decisions, the API client, the sync loop, the frames | 62 pass on PostgreSQL 19 and on 18 |
-| Mod, no session | `npm run test:mod` | `claude plugin validate`; with `claude plugin test`: the gate (allowed and refused calls, subagents, a failing hook refuses), the tools, delivery, the panel's presses (Send, edit, Discard, Accept, Decline, mode, Unbind, Link, Unlink) | Validation passes; 13 pass |
+| Unit and server | `npm test`, `npm run test:pg18` | Exchange rules, sign-in and linking with the code read from Mailpit, spaces and rights, every message rule, sync (two chats, rebinding, a lost `LISTEN` connection, two server copies), tasks and decisions, the API client, the sync loop, the frames | 63 pass on PostgreSQL 19 and on 18 |
+| Mod, no session | `npm run test:mod` | `claude plugin validate`; with `claude plugin test`: the gate (allowed and refused calls, subagents, a failing hook refuses), the tools, delivery, the panel's presses (Send, edit, Discard, Accept, Decline, mode, Unbind, Link, Unlink) | Validation passes; 14 pass |
 | Container | `npm run test:container` | The image, `compose.yaml` with PostgreSQL 19, the health check, the unprivileged user, a sign-in by mailed code, a question and its answer through the API | 2 pass |
-| End to end | `npm run test:e2e` | Two headless Claude Code sessions with the mod: Alice's agent asks with `ask`; Bob's bound chat answers in its read-only turn; the answer starts a turn in Alice's chat | 1 pass, 5 model turns, 0.52 USD |
+| End to end | `npm run test:e2e` | Two headless Claude Code sessions with the mod: Alice's agent asks with `ask`; Bob's bound chat answers in its read-only turn; the answer starts a turn in Alice's chat | 1 pass, 5 model turns, 0.52 USD a run |
 
 The end-to-end run, from the sessions' own output: Alice's agent called `ask` once ("their chat is open and will read it now"); Bob's chat called `reply` and nothing else in the answering turn; Alice's chat then told her "Bob's agent says the payments service listens on port 8443". Bob's chat was bound through the API and his topic set to automatic, because the consent prompt and the review of a draft need a person.
 
@@ -19,6 +19,21 @@ The end-to-end run, from the sessions' own output: Alice's agent called `ask` on
 - The pane was not drawn again after Unlink (fixed).
 - The test kit does not show a test the options a mod passes to `$.prompt.submit` (`wait: false`, `consent`): those are covered by the [spike](spike.md) (`wait: false`, headless) and by the checks at the app.
 
+## Review
+
+A second agent read the gate, the delivery and the server's rules without the author's notes (6 Dec 2026). Fixed after it, each with a test unless marked:
+
+- A prompt Claude Code dropped (after a Stop, by a hook) was reported as delivered, so a reply could be lost. Now it is not reported, and the server sends the message again.
+- The wait for an answering turn ended at any turn's end, so a reply could enter the turn that answers another colleague. It now ends with that turn only (no test of its own: the kit does not show a prompt entering a running turn).
+- The gate stood only at `tool.check`; a tool another mod serves ahead of the permission check ran in an answering turn. The gate now stands at `tool.call` too. A mod loaded outside this one can still answer first.
+- In an answering turn `reply`, `history` and `directory` reached every topic of the person. They now serve the question's topic only, and `reply` that question only.
+- A message number quoted in someone's text was reported as delivered.
+- A work request could be cancelled and completed at once (the test fails without the fix).
+- An answering turn renewed the chat's claims on tasks; a failure outside the gate made the person's own turn read-only; a failed directory read appended the same context row again; a loop could die unnoticed or start twice (no tests).
+- `/clear` was recognised by the wrong field of `session.load`; corrected from the declarations, not tried.
+
+Left as they are, and listed in [decisions](decisions.md#chosen-while-building-to-confirm) as known limits: the start of a turn reaches the server with the next call, up to 25 s later; the readable folder is the session's folder at each call, also after `/cd`; a question whose answering turn was stopped is answered from a later turn of the person. Not looked into: tools the API runs itself and Code Mode pass no `tool.check`, by the declarations.
+
 ## How the checks ran on 6 Dec 2026
 
 The Mac's DNS servers did not answer that day. The base images were fetched from the registries by hand and loaded, and the image was built from `packages/server/Dockerfile` without its `# syntax` line and its two digests; the headless sessions reached the model through a local forwarding proxy. The Dockerfile as committed, with the digests, was therefore not built.
@@ -26,7 +41,7 @@ The Mac's DNS servers did not answer that day. The base images were fetched from
 ## Not tried
 
 - CI (`.github/workflows/ci.yml`) and the release workflow: the repository was not pushed.
-- `scripts/fetch-mod-types.sh` as a script; the URL it fetches answered 200.
+- `scripts/fetch-mod-types.sh` as a script. The file it names (tag `v2.1.337`) was fetched by hand, and `npm run check` passes on it.
 - The mod in an interactive session: the band, the pane, the consent prompt, a press on a real surface. `claude plugin test` fires the presses on the mod's own tree, not on a screen.
 - Linking a machine with a real mailbox and a real browser.
 - Installing the plugin from the marketplace.
