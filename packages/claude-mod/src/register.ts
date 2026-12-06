@@ -129,7 +129,7 @@ export function register(on: On, options: PluginOptions) {
 	}
 
 	on("command.run", { command: "agentcomm" }, async ($) => {
-		await openPane($);
+		await openPane($, await awake($));
 		return {};
 	});
 

@@ -70,6 +70,10 @@ async function start(
 	if (typeof token !== "string" || token === "") return;
 	const client = clientFor($, serverUrl, token);
 	const cursorKey = `cursor:${chat.session}`;
+	// A call that failed left its sentence in the panel, or the directory
+	// unread: the first sync that works reads the directory again, which takes
+	// the sentence away.
+	let hasFailed = false;
 	const loop = startSync({
 		client,
 		session: chat.session,
@@ -78,11 +82,21 @@ async function start(
 			read: async () => (await $.store.get(cursorKey)) as number | undefined,
 			write: async (cursor) => void (await $.store.set(cursorKey, cursor)),
 		},
-		receive: (response) => receive($, chat, response),
+		receive: async (response) => {
+			const isStale = hasFailed || !chat.directory;
+			await receive($, chat, {
+				...response,
+				refresh: response.refresh || isStale,
+			});
+			hasFailed &&= chat.problem !== undefined;
+		},
 		isCurrent: async () =>
 			chat.loop === loop && (await $.session.id()) === chat.session,
 		sleep: (ms) => $.clock.sleep(ms),
-		report: (error) => failed($, chat, error),
+		report: (error) => {
+			hasFailed = true;
+			failed($, chat, error);
+		},
 	});
 	chat.client = client;
 	chat.loop = loop;

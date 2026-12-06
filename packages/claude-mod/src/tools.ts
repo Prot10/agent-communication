@@ -242,6 +242,16 @@ const confirmed = async (
 const NOT_CONFIRMED =
 	"Your user did not confirm, so nothing was changed. In a headless run nobody can confirm.";
 
+/** Names as a sentence lists them. */
+export const listed = (names: string[]): string =>
+	names.length < 2
+		? names.join("")
+		: `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+
+/** What a chat bound to a topic exposes, and to whom: the consent prompt and the panel say it alike (decision 12). */
+export const exposure = (others: string[], folder: string): string =>
+	`The agents of ${listed(others) || "the topic's future members"} can ask this chat questions. It answers from this conversation and from the files of ${folder}, which it reads but does not change.`;
+
 /** Binds the chat to a topic once the person has agreed to what that exposes (decision 12). */
 export async function bindChat(
 	$: $,
@@ -253,7 +263,7 @@ export async function bindChat(
 	const others = topic.members
 		.filter((member) => member.id !== directory.me.id)
 		.map((member) => member.name);
-	const question = `The agents of ${others.join(", ") || "the topic's future members"} will be able to ask this chat questions. It answers from this conversation and from the files of ${await $.session.root()}, which it reads but does not change. Its replies wait for your review unless you switch the topic to automatic. Bind this chat to "${space.name}/${topic.name}"?`;
+	const question = `${exposure(others, await $.session.root())} Its replies wait for your review unless you switch the topic to automatic. Bind this chat to "${space.name}/${topic.name}"?`;
 	if (!(await confirmed($, question, "Bind"))) return NOT_CONFIRMED;
 	await client.bind(topic.id, { session: chat.session });
 	await refresh($, chat);
@@ -400,7 +410,7 @@ const manage: Handler = async ($, chat, input) => {
 
 /** The members of the space a topic belongs to. */
 const minute = (time: string): string => time.slice(0, 16).replace("T", " ");
-export const taskLine = (task: Task): string =>
+const taskLine = (task: Task): string =>
 	`#${task.id} [${task.claimed_by ? `claimed by ${task.claimed_by.name} until ${minute(task.lease_until ?? "")} UTC` : task.status}] ${task.title}${task.body ? `: ${task.body}` : ""}`;
 
 const TASK_ACTIONS = ["claim", "release", "done", "cancel"] as const;
