@@ -4,7 +4,8 @@ import { answeringSeq } from "@agentcomm/client-core";
 import type { On, PluginOptions } from "claude-code";
 import { type $, type Chat, chatOf, PANE } from "./chat.ts";
 import { closeGate, gateOf, openGate, READ_ONLY, refusal } from "./gate.ts";
-import { band, openPane, pane } from "./panel.ts";
+import { band, hint, openPane, pane } from "./panel.ts";
+import { resultRow, toolRow } from "./rows.ts";
 import { connect } from "./sync.ts";
 import {
 	ANSWERING,
@@ -136,10 +137,32 @@ export function register(on: On, options: PluginOptions) {
 	on(
 		"ui.render",
 		{ component: "AbovePrompt" },
-		async ($, e, next) => band($, e, await chatOf($), serverUrl) ?? next(e),
+		async ($, e, next) =>
+			(await band($, e, await chatOf($), serverUrl)) ?? next(e),
 	);
+
+	on("ui.render", { component: "PromptHint" }, async ($, e, next) => {
+		const tail = [e.props.tail, hint(await chatOf($))].filter(Boolean);
+		return next(
+			tail.length > 0
+				? { ...e, props: { ...e.props, tail: tail.join(" · ") } }
+				: e,
+		);
+	});
 
 	on("ui.render", { component: "Pane" }, async ($, e, next) =>
 		e.requestId === PANE ? pane($, e, await chatOf($), serverUrl) : next(e),
+	);
+
+	on(
+		"ui.render",
+		{ component: "ToolUse" },
+		async ($, e, next) => toolRow($, e, await chatOf($)) ?? next(e),
+	);
+
+	on(
+		"ui.render",
+		{ component: "ToolResult" },
+		async ($, e, next) => resultRow($, e, await chatOf($)) ?? next(e),
 	);
 }

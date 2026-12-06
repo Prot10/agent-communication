@@ -13,6 +13,7 @@ import type {
 import type { ToolSpec } from "claude-code";
 import {
 	type $,
+	announce,
 	type Chat,
 	type Draft,
 	draftKey,
@@ -33,7 +34,7 @@ type Handler = (
 export const UNKNOWN_QUESTION =
 	"This turn cannot tell which question it answers, so this plugin's tools are closed in it. Say so; your user can ask you to reply in a turn of their own.";
 
-const text = (value: unknown): string =>
+export const text = (value: unknown): string =>
 	typeof value === "string" ? value : "";
 
 /** What a tool answers when something is in the way: a sentence for the agent. */
@@ -77,12 +78,19 @@ const ask: Handler = async ($, chat, input) => {
 		by: "agent",
 		session: chat.session,
 	});
+	await refresh($, chat);
 	const next =
 		input.work === true
 			? `${to.name} decides whether their agent does it; the result arrives later as a message from this plugin.`
 			: "The reply arrives later as a message from this plugin.";
 	return `Sent to ${to.name} as message #${message.seq} in "${topic.name}"; ${PRESENCE[addressee ?? "offline"]}. ${next} Go on with your work and do not wait for it.`;
 };
+
+/** The number `ask` gave the message, read back from what it told the agent. */
+export function askedSeq(output: unknown): number | undefined {
+	const seq = /^Sent to .+ as message #(\d+) in /.exec(text(output))?.[1];
+	return seq === undefined ? undefined : Number(seq);
+}
 
 const REPLY_KIND = {
 	final: "final_answer",
@@ -120,12 +128,7 @@ const reply: Handler = async ($, chat, input, question) => {
 		};
 		await $.store.set(draftKey(owed.seq), draft);
 		await refresh($, chat);
-		void $.ui
-			.notify(
-				`A reply to ${owed.sender.name} waits for your review: /agentcomm`,
-				{ title: "Agent Communication" },
-			)
-			.catch(() => {});
+		void announce($, `A reply to ${owed.sender.name} waits for your review`);
 		return `Drafted. Your user reviews the reply to ${owed.sender.name} in the Agent Communication panel before it is sent; nothing more is needed from you.`;
 	}
 	await client.send(

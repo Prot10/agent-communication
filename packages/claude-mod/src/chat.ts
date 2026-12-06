@@ -17,6 +17,7 @@ export const tool = (name: string): string => `mcp__${PLUGIN}__${name}`;
 /** The tools a frame tells the agent to call. */
 export const TOOLS = { ask: tool("ask"), reply: tool("reply") };
 export const PANE = PLUGIN;
+export const TITLE = "Agent Communication";
 
 /** A reply written while its topic is in review mode, kept in `$.store` until the person sends or discards it. */
 export type Draft = {
@@ -73,9 +74,26 @@ export async function chatOf($: $): Promise<Chat> {
 
 export const redraw = ($: $): void => void $.ui.invalidate("ui.render");
 
-/** Reads the directory and this person's drafts again, and draws the panel. */
+/**
+ * Tells the person that something arrived: a toast in the chat, and a
+ * notification of the system unless the terminal says its window is in front.
+ */
+export async function announce($: $, text: string): Promise<void> {
+	$.ui.toast(text);
+	const focus = await $.state.get({ plugin: "engine", key: "focus" });
+	if (focus.value !== "focused")
+		await $.ui.notify(text, { title: TITLE }).catch(() => {});
+}
+
+/**
+ * Reads the directory and this person's drafts again, and draws every
+ * surface. A work request starts no turn, so one that was not there at the
+ * last read, in a topic this chat answers, is told to the person: the band
+ * holds its presses.
+ */
 export async function refresh($: $, chat: Chat): Promise<void> {
 	if (!chat.client) return redraw($);
+	const known = chat.directory?.owed.map((one) => one.seq);
 	const directory = await chat.client.directory();
 	const drafts: Draft[] = [];
 	for (const key of await $.store.keys()) {
@@ -87,6 +105,17 @@ export async function refresh($: $, chat: Chat): Promise<void> {
 	chat.drafts = drafts;
 	chat.problem = undefined;
 	redraw($);
+	for (const one of known ? directory.owed : []) {
+		if (
+			one.kind === "work_request" &&
+			!known?.includes(one.seq) &&
+			bindingOf(chat, one.topic.id) === chat.session
+		)
+			void announce(
+				$,
+				`${one.sender.name} asks you to work in ${one.topic.name}`,
+			);
+	}
 }
 
 /** Notes a failure for the panel; the sentence is the server's when it refused. */
@@ -97,6 +126,11 @@ export function failed($: $, chat: Chat, error: unknown): void {
 
 export const allTopics = (directory: DirectoryResponse): Topic[] =>
 	directory.spaces.flatMap((space) => space.topics);
+
+/** The chat this person bound to a topic, as the directory last said. */
+export const bindingOf = (chat: Chat, topicId: string) =>
+	chat.directory &&
+	allTopics(chat.directory).find((one) => one.id === topicId)?.my_binding;
 
 /** How this person's chat answers in a topic; review when the directory does not say. */
 export function modeIn(chat: Chat, topicId: string): Mode {
