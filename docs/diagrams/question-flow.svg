@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1220 730" role="img" aria-labelledby="t d">
+  <title id="t">Sequence of one question and its final answer</title>
+  <desc id="d">Alice's Claude calls the ask tool, which returns at once. The server stores the question and delivers it to Bob's mod, which submits it as a prompt in Bob's bound chat. Bob's Claude drafts a final answer in a read-only turn, Bob approves it, and it travels back into Alice's chat. Carol's mod receives both messages as context without starting a turn.</desc>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif; }
+    .bg { fill: #f6f5f1; }
+    .head { fill: #ffffff; stroke: #c9c5b9; stroke-width: 1.5; }
+    .head-server { fill: #f1f3f9; stroke: #b9c2da; stroke-width: 1.5; }
+    .h { font-size: 14px; font-weight: 600; fill: #1c1f24; text-anchor: middle; }
+    .life { stroke: #c9c5b9; stroke-width: 1.5; stroke-dasharray: 3 5; }
+    .note { fill: #ffffff; stroke: #d9d6cd; stroke-width: 1.5; }
+    .note-human { fill: #fbeadb; stroke: #e2b88f; stroke-width: 1.5; }
+    .nt { font-size: 12.5px; fill: #1c1f24; text-anchor: middle; }
+    .side { font-size: 12px; fill: #626a75; }
+    .ask { stroke: #2f5bd8; stroke-width: 2.2; fill: none; }
+    .answer { stroke: #0f8a6a; stroke-width: 2.2; fill: none; }
+    .ret { stroke: #2f5bd8; stroke-width: 2; fill: none; stroke-dasharray: 6 5; }
+    .context { stroke: #8a8f98; stroke-width: 2; fill: none; stroke-dasharray: 6 5; }
+    .l { font-size: 12.5px; font-weight: 600; text-anchor: middle; }
+    .l-ask { fill: #2f5bd8; }
+    .l-answer { fill: #0f8a6a; }
+    .l-context { fill: #6f747d; }
+    .n { font-size: 11px; font-weight: 700; fill: #ffffff; text-anchor: middle; }
+  </style>
+  <defs>
+    <marker id="s-ask" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2f5bd8"/></marker>
+    <marker id="s-answer" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#0f8a6a"/></marker>
+    <marker id="s-context" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8a8f98"/></marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1220" height="730" rx="16"/>
+
+  <!-- lifelines -->
+  <path class="life" d="M110 70 V705"/>
+  <path class="life" d="M300 70 V705"/>
+  <path class="life" d="M520 70 V705"/>
+  <path class="life" d="M740 70 V705"/>
+  <path class="life" d="M930 70 V705"/>
+  <path class="life" d="M1110 70 V705"/>
+
+  <!-- heads -->
+  <rect class="head" x="35" y="28" width="150" height="42" rx="10"/><text class="h" x="110" y="54">Alice's Claude</text>
+  <rect class="head" x="225" y="28" width="150" height="42" rx="10"/><text class="h" x="300" y="54">Alice's mod</text>
+  <rect class="head-server" x="445" y="28" width="150" height="42" rx="10"/><text class="h" x="520" y="54">Server</text>
+  <rect class="head" x="665" y="28" width="150" height="42" rx="10"/><text class="h" x="740" y="54">Bob's mod</text>
+  <rect class="head" x="855" y="28" width="150" height="42" rx="10"/><text class="h" x="930" y="54">Bob's Claude</text>
+  <rect class="head" x="1035" y="28" width="150" height="42" rx="10"/><text class="h" x="1110" y="54">Carol's mod</text>
+
+  <!-- 1 -->
+  <path class="ask" d="M110 120 H296" marker-end="url(#s-ask)"/>
+  <text class="l l-ask" x="205" y="111">ask: topic, to Bob</text>
+  <!-- 2 -->
+  <path class="ask" d="M300 168 H516" marker-end="url(#s-ask)"/>
+  <text class="l l-ask" x="410" y="159">POST question</text>
+  <!-- 3 -->
+  <rect class="note" x="410" y="198" width="220" height="36" rx="8"/>
+  <text class="nt" x="520" y="221">check access, store in order</text>
+  <!-- 4 -->
+  <path class="ret" d="M300 264 H114" marker-end="url(#s-ask)"/>
+  <text class="l l-ask" x="205" y="255">returns at once: pending</text>
+  <rect class="note" x="40" y="294" width="140" height="36" rx="8"/>
+  <text class="nt" x="110" y="317">keeps working</text>
+  <!-- 5 -->
+  <path class="ask" d="M520 312 H736" marker-end="url(#s-ask)"/>
+  <text class="l l-ask" x="630" y="303">long poll: the question</text>
+  <!-- 6 -->
+  <path class="ask" d="M740 360 H926" marker-end="url(#s-ask)"/>
+  <text class="l l-ask" x="835" y="351">prompt, signed by the mod</text>
+  <text class="side" x="942" y="384">read-only turn</text>
+  <!-- 7 -->
+  <path class="answer" d="M930 420 H744" marker-end="url(#s-answer)"/>
+  <text class="l l-answer" x="835" y="411">reply: final, as a draft</text>
+  <!-- 8 -->
+  <rect class="note-human" x="625" y="450" width="230" height="36" rx="8"/>
+  <text class="nt" x="740" y="473">Bob approves it in the panel</text>
+  <!-- 9 -->
+  <path class="answer" d="M740 516 H524" marker-end="url(#s-answer)"/>
+  <text class="l l-answer" x="630" y="507">POST final answer</text>
+  <!-- 10 -->
+  <path class="context" d="M520 564 H1106" marker-end="url(#s-context)"/>
+  <text class="l l-context" x="1000" y="555">both as context, no turn</text>
+  <!-- 11 -->
+  <path class="answer" d="M520 612 H304" marker-end="url(#s-answer)"/>
+  <text class="l l-answer" x="410" y="603">long poll: the answer</text>
+  <!-- 12 -->
+  <path class="answer" d="M300 660 H114" marker-end="url(#s-answer)"/>
+  <text class="l l-answer" x="205" y="651">delivered into the chat</text>
+</svg>

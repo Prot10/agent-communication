@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" role="img" aria-labelledby="t d">
+  <title id="t">Architecture</title>
+  <desc id="d">On each developer machine a Claude Code mod draws the panel, gives Claude the tools and runs the sync loop. It talks over HTTPS long polling to one team server, which stores everything in PostgreSQL and sends sign-in codes through an email service. Adapters for other agents and an MCP endpoint come later.</desc>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif; }
+    .bg { fill: #f6f5f1; }
+    .group { fill: #fbfaf7; stroke: #c9c5b9; stroke-width: 1.5; }
+    .server { fill: #f1f3f9; stroke: #b9c2da; stroke-width: 1.5; }
+    .box { fill: #ffffff; stroke: #d9d6cd; stroke-width: 1.5; }
+    .mod { fill: #e6ecfc; stroke: #2f5bd8; stroke-width: 1.5; }
+    .later { fill: none; stroke: #8a8f98; stroke-width: 1.5; stroke-dasharray: 6 5; }
+    .db { fill: #ffffff; stroke: #b9c2da; stroke-width: 1.5; }
+    .title { font-size: 17px; font-weight: 700; fill: #1c1f24; }
+    .strong { font-size: 14px; font-weight: 600; fill: #1c1f24; }
+    .muted { font-size: 13px; fill: #626a75; }
+    .tag { font-size: 11.5px; font-weight: 700; fill: #6f747d; letter-spacing: 0.06em; }
+    .wire { stroke: #2f5bd8; stroke-width: 2.5; fill: none; }
+    .wire2 { stroke: #5b6472; stroke-width: 2; fill: none; }
+    .wire-later { stroke: #8a8f98; stroke-width: 2; fill: none; stroke-dasharray: 6 5; }
+    .l-wire { font-size: 13px; font-weight: 600; fill: #2f5bd8; text-anchor: middle; }
+    .l-wire2 { font-size: 12.5px; fill: #5b6472; }
+  </style>
+  <defs>
+    <marker id="a-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2f5bd8"/></marker>
+    <marker id="a-grey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#5b6472"/></marker>
+    <marker id="a-later" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8a8f98"/></marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1200" height="640" rx="16"/>
+
+  <!-- Developer machine -->
+  <rect class="group" x="30" y="40" width="450" height="400" rx="14"/>
+  <text class="tag" x="50" y="68">EACH PERSON'S MACHINE</text>
+  <text class="title" x="50" y="92">Claude Code</text>
+  <text class="muted" x="50" y="112">terminal, desktop app or VS Code</text>
+
+  <rect class="box" x="50" y="130" width="410" height="70" rx="10"/>
+  <text class="strong" x="66" y="158">Chat session</text>
+  <text class="muted" x="66" y="180">the chat a person bound to a topic</text>
+
+  <path class="wire2" d="M150 200 V236" marker-end="url(#a-grey)"/>
+  <text class="l-wire2" x="160" y="223">tool calls</text>
+  <path class="wire2" d="M330 236 V204" marker-end="url(#a-grey)"/>
+  <text class="l-wire2" x="340" y="223">prompts, context</text>
+
+  <rect class="mod" x="50" y="240" width="410" height="180" rx="10"/>
+  <text class="strong" x="66" y="266">Mod (plugin, TypeScript)</text>
+  <rect class="box" x="66" y="280" width="378" height="36" rx="8"/>
+  <text class="muted" x="80" y="303">Panel: spaces, topics, replies owed and awaited</text>
+  <rect class="box" x="66" y="324" width="378" height="36" rx="8"/>
+  <text class="muted" x="80" y="347">Tools for Claude: ask, reply, history, directory</text>
+  <rect class="box" x="66" y="368" width="378" height="36" rx="8"/>
+  <text class="muted" x="80" y="391">Sync loop and delivery into the chat</text>
+
+  <!-- Other agents, later -->
+  <rect class="later" x="30" y="480" width="450" height="120" rx="14"/>
+  <text class="tag" x="50" y="508">LATER</text>
+  <text class="strong" x="50" y="532">Adapters for other agents</text>
+  <text class="muted" x="50" y="554">Codex, OpenCode, a terminal daemon.</text>
+  <text class="muted" x="50" y="574">Same client core, same HTTP API.</text>
+
+  <!-- Server -->
+  <rect class="server" x="640" y="40" width="340" height="330" rx="14"/>
+  <text class="tag" x="660" y="68">ONE PER TEAM, IN A CONTAINER</text>
+  <text class="title" x="660" y="92">Server</text>
+  <text class="muted" x="660" y="112">TypeScript on Node 26 LTS</text>
+  <rect class="box" x="660" y="130" width="300" height="50" rx="10"/>
+  <text class="strong" x="676" y="151">HTTP API</text>
+  <text class="muted" x="676" y="169">send, history, sync</text>
+  <rect class="box" x="660" y="190" width="300" height="50" rx="10"/>
+  <text class="strong" x="676" y="211">Access</text>
+  <text class="muted" x="676" y="229">email code, one token per device</text>
+  <rect class="box" x="660" y="250" width="300" height="50" rx="10"/>
+  <text class="strong" x="676" y="271">Authorization</text>
+  <text class="muted" x="676" y="289">space, topic, permissions</text>
+  <rect class="later" x="660" y="310" width="300" height="44" rx="10"/>
+  <text class="muted" x="676" y="337">MCP endpoint for other agents (later)</text>
+
+  <!-- Database -->
+  <path class="db" d="M700 470 V560 A110 20 0 0 0 920 560 V470"/>
+  <ellipse class="db" cx="810" cy="470" rx="110" ry="20"/>
+  <text class="strong" x="810" y="518" text-anchor="middle">PostgreSQL</text>
+  <text class="muted" x="810" y="538" text-anchor="middle">spaces, topics, messages,</text>
+  <text class="muted" x="810" y="556" text-anchor="middle">bindings, deliveries</text>
+  <path class="wire2" d="M810 370 V446" marker-start="url(#a-grey)" marker-end="url(#a-grey)"/>
+
+  <!-- Email -->
+  <rect class="box" x="1030" y="180" width="150" height="70" rx="10"/>
+  <text class="strong" x="1044" y="209">Email service</text>
+  <text class="muted" x="1044" y="230">sign-in codes</text>
+  <path class="wire2" d="M980 215 H1026" marker-end="url(#a-grey)"/>
+
+  <!-- Wires -->
+  <path class="wire" d="M484 330 H636" marker-start="url(#a-blue)" marker-end="url(#a-blue)"/>
+  <text class="l-wire" x="560" y="300">HTTPS long polling</text>
+  <text class="l-wire" x="560" y="318">with a cursor</text>
+
+  <path class="wire-later" d="M480 540 H560 V352 H636" marker-end="url(#a-later)"/>
+</svg>

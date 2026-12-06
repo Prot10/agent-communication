@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 430" role="img" aria-labelledby="t d">
+  <title id="t">Life of a work request</title>
+  <desc id="d">A work request is proposed, checked by the server, and waits as a card in the receiver's panel. It runs only after the receiver accepts, under the receiver's own permissions, and ends completed, failed or cancelled. While running it may ask the requester for more input.</desc>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif; }
+    .bg { fill: #f6f5f1; }
+    .state { fill: #ffffff; stroke: #c9c5b9; stroke-width: 1.5; }
+    .human { fill: #fbeadb; stroke: #e2b88f; stroke-width: 1.5; }
+    .ok { fill: #dff4ec; stroke: #0f8a6a; stroke-width: 1.5; }
+    .bad { fill: #f3f1ec; stroke: #a9a59a; stroke-width: 1.5; }
+    .s { font-size: 14.5px; font-weight: 600; fill: #1c1f24; text-anchor: middle; }
+    .sub { font-size: 12px; fill: #626a75; text-anchor: middle; }
+    .w { stroke: #5b6472; stroke-width: 2; fill: none; }
+    .l { font-size: 12px; font-weight: 600; fill: #5b6472; text-anchor: middle; }
+    .rule { fill: #ffffff; stroke: #d9d6cd; stroke-width: 1.5; }
+    .r { font-size: 13px; fill: #1c1f24; }
+  </style>
+  <defs>
+    <marker id="w-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#5b6472"/></marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1120" height="430" rx="16"/>
+
+  <circle cx="40" cy="120" r="8" fill="#1c1f24"/>
+  <path class="w" d="M48 120 H76" marker-end="url(#w-a)"/>
+
+  <rect class="state" x="80" y="90" width="150" height="60" rx="12"/>
+  <text class="s" x="155" y="116">Proposed</text>
+  <text class="sub" x="155" y="135">server checks the right</text>
+
+  <rect class="human" x="290" y="90" width="170" height="60" rx="12"/>
+  <text class="s" x="375" y="116">Pending</text>
+  <text class="sub" x="375" y="135">card in the receiver's panel</text>
+
+  <rect class="state" x="520" y="90" width="150" height="60" rx="12"/>
+  <text class="s" x="595" y="116">Accepted</text>
+  <text class="sub" x="595" y="135">sent as a prompt</text>
+
+  <rect class="state" x="730" y="90" width="150" height="60" rx="12"/>
+  <text class="s" x="805" y="116">Running</text>
+  <text class="sub" x="805" y="135">in the receiver's chat</text>
+
+  <rect class="ok" x="950" y="20" width="140" height="50" rx="12"/>
+  <text class="s" x="1020" y="50">Completed</text>
+  <rect class="bad" x="950" y="95" width="140" height="50" rx="12"/>
+  <text class="s" x="1020" y="125">Failed</text>
+  <rect class="bad" x="950" y="170" width="140" height="50" rx="12"/>
+  <text class="s" x="1020" y="200">Cancelled</text>
+
+  <rect class="bad" x="205" y="240" width="170" height="60" rx="12"/>
+  <text class="s" x="290" y="266">Rejected</text>
+  <text class="sub" x="290" y="285">no right, or declined</text>
+
+  <rect class="state" x="730" y="240" width="150" height="60" rx="12"/>
+  <text class="s" x="805" y="266">Needs input</text>
+  <text class="sub" x="805" y="285">asks the requester</text>
+
+  <!-- main path -->
+  <path class="w" d="M230 120 H286" marker-end="url(#w-a)"/>
+  <path class="w" d="M460 120 H516" marker-end="url(#w-a)"/>
+  <text class="l" x="488" y="110">accept</text>
+  <path class="w" d="M670 120 H726" marker-end="url(#w-a)"/>
+
+  <!-- rejections -->
+  <path class="w" d="M155 150 V270 H201" marker-end="url(#w-a)"/>
+  <path class="w" d="M405 150 V270 H379" marker-end="url(#w-a)"/>
+
+  <!-- needs input -->
+  <path class="w" d="M805 154 V236" marker-start="url(#w-a)" marker-end="url(#w-a)"/>
+
+  <!-- ends -->
+  <path class="w" d="M880 105 C915 105 915 45 946 45" marker-end="url(#w-a)"/>
+  <path class="w" d="M880 120 H946" marker-end="url(#w-a)"/>
+  <path class="w" d="M880 135 C915 135 915 195 946 195" marker-end="url(#w-a)"/>
+
+  <!-- rules -->
+  <rect class="rule" x="80" y="336" width="1010" height="70" rx="12"/>
+  <text class="r" x="100" y="364">The work runs under the receiver's own permission mode. Command confirmations are shown only to the receiver:</text>
+  <text class="r" x="100" y="386">the requester can never approve them. A standing rule to accept from one person in one topic must be set by hand.</text>
+</svg>

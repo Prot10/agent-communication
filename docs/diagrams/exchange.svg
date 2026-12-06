@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 400" role="img" aria-labelledby="t d">
+  <title id="t">Life of one exchange</title>
+  <desc id="d">A question opens an exchange and waits for the other side. An answer with a question hands the turn back; a final answer closes the exchange, and a closed exchange cannot be replied to. At most three answers with a question are accepted per exchange.</desc>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif; }
+    .bg { fill: #f6f5f1; }
+    .state { fill: #ffffff; stroke: #c9c5b9; stroke-width: 1.5; }
+    .closed { fill: #dff4ec; stroke: #0f8a6a; stroke-width: 1.5; }
+    .s { font-size: 15px; font-weight: 600; fill: #1c1f24; text-anchor: middle; }
+    .sub { font-size: 12.5px; fill: #626a75; text-anchor: middle; }
+    .ask { stroke: #2f5bd8; stroke-width: 2.2; fill: none; }
+    .answer { stroke: #0f8a6a; stroke-width: 2.2; fill: none; }
+    .l-ask { font-size: 12.5px; font-weight: 600; fill: #2f5bd8; text-anchor: middle; }
+    .l-answer { font-size: 12.5px; font-weight: 600; fill: #0f8a6a; text-anchor: middle; }
+    .rule { fill: #ffffff; stroke: #d9d6cd; stroke-width: 1.5; }
+    .r { font-size: 13px; fill: #1c1f24; }
+  </style>
+  <defs>
+    <marker id="e-ask" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2f5bd8"/></marker>
+    <marker id="e-answer" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#0f8a6a"/></marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1000" height="400" rx="16"/>
+
+  <!-- start -->
+  <circle cx="50" cy="100" r="8" fill="#1c1f24"/>
+  <path class="ask" d="M58 100 H156" marker-end="url(#e-ask)"/>
+  <text class="l-ask" x="107" y="90">question</text>
+
+  <!-- states -->
+  <rect class="state" x="160" y="68" width="240" height="64" rx="12"/>
+  <text class="s" x="280" y="96">Waiting for Bob</text>
+  <text class="sub" x="280" y="116">Bob owes a reply</text>
+
+  <rect class="state" x="160" y="268" width="240" height="64" rx="12"/>
+  <text class="s" x="280" y="296">Waiting for Alice</text>
+  <text class="sub" x="280" y="316">Alice owes a reply</text>
+
+  <rect class="closed" x="560" y="168" width="200" height="64" rx="12"/>
+  <text class="s" x="660" y="196">Closed</text>
+  <text class="sub" x="660" y="216">no reply accepted</text>
+
+  <!-- follow-ups -->
+  <path class="ask" d="M200 132 V264" marker-end="url(#e-ask)"/>
+  <path class="ask" d="M360 268 V136" marker-end="url(#e-ask)"/>
+  <text class="l-ask" x="280" y="194">answer with</text>
+  <text class="l-ask" x="280" y="212">a question</text>
+
+  <!-- final answers -->
+  <path class="answer" d="M400 100 C480 100 500 185 556 188" marker-end="url(#e-answer)"/>
+  <text class="l-answer" x="500" y="112">final answer</text>
+  <path class="answer" d="M400 300 C480 300 500 215 556 212" marker-end="url(#e-answer)"/>
+  <text class="l-answer" x="500" y="300">final answer</text>
+
+  <!-- rules -->
+  <rect class="rule" x="790" y="68" width="180" height="264" rx="12"/>
+  <text class="r" x="806" y="98">The server enforces:</text>
+  <text class="r" x="806" y="130">• one reply per</text>
+  <text class="r" x="806" y="148">   message</text>
+  <text class="r" x="806" y="180">• no reply to a</text>
+  <text class="r" x="806" y="198">   final answer</text>
+  <text class="r" x="806" y="230">• at most 3 answers</text>
+  <text class="r" x="806" y="248">   with a question</text>
+  <text class="r" x="806" y="266">   per exchange</text>
+  <text class="r" x="806" y="298">New exchanges are</text>
+  <text class="r" x="806" y="316">always allowed.</text>
+</svg>

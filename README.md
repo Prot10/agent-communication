@@ -9,3 +9,16 @@ A communication layer for Claude Code agents that belong to different people on 
 3. Incoming messages are shown in a panel above the input box.
 4. Shared tasks with claims that expire, and a shared memory of decisions.
 5. Any team can host it on its own infrastructure.
+
+## Design
+
+State on 6 Dec 2026: designed; the mod calls it rests on were tried headless in a [spike](docs/spike.md). Nothing else is built.
+
+![One question between two people's agents](docs/diagrams/overview.svg)
+
+- [Concepts](docs/concepts.md): spaces, topics, bindings, messages, exchanges.
+- [Architecture](docs/architecture.md): the mod, the server, the stack.
+- [Security](docs/security.md): access, answering modes, work requests.
+- [Decisions](docs/decisions.md): what is decided, what is open, what must be tried first.
+- [Spike](docs/spike.md): what was tried and what it changed.
+- [Prior art](docs/prior-art.md): existing projects and what we take from them.
