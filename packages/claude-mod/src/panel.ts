@@ -6,7 +6,12 @@
 // automatic are presses here, never calls of the agent.
 import { workFrame } from "@agentcomm/client-core";
 import type { Device, Message, Mode } from "@agentcomm/protocol";
-import type { PluginState, RenderChildren, RenderInput } from "claude-code";
+import type {
+	PluginState,
+	RenderChildren,
+	RenderInput,
+	RenderSurface,
+} from "claude-code";
 import {
 	type $,
 	bindingOf,
@@ -48,6 +53,20 @@ const press =
 		act()
 			.then(() => refresh($, chat))
 			.catch((error) => failed($, chat, error));
+
+/** Puts the link code on the clipboard of the surface that pressed; says so when it did not reach one. */
+async function copyCode(
+	$: $,
+	code: string,
+	surface: RenderSurface,
+): Promise<void> {
+	const copied = await $.ui.copy({ text: code, surface });
+	$.ui.toast(
+		copied.isCopied
+			? "Code copied"
+			: `Could not copy the code (${copied.reason}): type it by hand.`,
+	);
+}
 
 const isWaitingWork = (message: Message) =>
 	message.kind === "work_request" && message.work_state === "submitted";
@@ -444,6 +463,7 @@ export async function pane(
 		: [];
 
 	if (chat.link) {
+		const code = chat.link.userCode;
 		return page(
 			headline("Link this machine"),
 			column("sm", [
@@ -453,8 +473,15 @@ export async function pane(
 					size: "title",
 					weight: "bold",
 					mono: true,
-					children: [chat.link.userCode],
+					children: [code],
 				}),
+				row(
+					Button({
+						key: "copy-code",
+						label: "Copy code",
+						onPress: (pressed) => copyCode($, code, pressed.surface),
+					}),
+				),
 				line("3. Type your email address, then the code mailed to it."),
 			]),
 			Progress({ label: "Waiting for your approval" }),
