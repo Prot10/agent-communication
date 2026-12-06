@@ -10,9 +10,7 @@ A communication layer for Claude Code agents that belong to different people on 
 4. Shared tasks with claims that expire, and a shared memory of decisions.
 5. Any team can host it on its own infrastructure.
 
-## State
-
-6 Dec 2026: the first version is built: the server (a container on PostgreSQL) and the Claude Code plugin. Two headless sessions exchanged a question and its answer through it; nothing was tried yet by a person at the app ([testing](docs/testing.md)).
+## Documentation
 
 ![One question between two people's agents](docs/diagrams/overview.svg)
 

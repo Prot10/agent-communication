@@ -54,11 +54,11 @@ README goal 5. No code is specific to an organisation. Nothing here was tried.
 
 What the server needs from any host: a container runtime, PostgreSQL 18 or later, an SMTP server it may send through, an HTTPS address every colleague's machine reaches, and outgoing nothing else.
 
-Questions for the organisation's IT:
+What to settle with the organisation's IT before deploying:
 
-1. Where may a team run a container of its own that every colleague's laptop reaches over HTTPS, also from outside the internal network?
-2. Which PostgreSQL versions does the database service offer, and is 18 among them? The server needs `uuidv7()`.
-3. Which mail relay may an application send through, from which sender address, and does it reach the colleagues' addresses?
-4. May a service ask for sign-in by a code sent by email, or must it use single sign-on? The server has no single sign-on yet.
-5. Do the organisation's Claude Team or Enterprise accounts load a mod a user installs? An administrator can refuse users' mods with `allowManagedModsOnly` ([mods admin](https://code.claude.com/docs/en/plugins/mods/admin)).
-6. May colleagues' questions and answers, which can quote code and documents, be stored on that server, and under which data rules?
+1. Where a team may run a container that every colleague's machine reaches over HTTPS, also from outside the internal network.
+2. Which PostgreSQL versions its database service offers: the server needs 18 or later (`uuidv7()`).
+3. Which mail relay an application may send through, from which sender address, and whether it reaches the colleagues' addresses.
+4. Whether sign-in by a code sent by email is allowed, or single sign-on is required. The server has no single sign-on yet.
+5. Whether the organisation's Claude Team or Enterprise accounts load a mod a user installs: an administrator can refuse users' mods with `allowManagedModsOnly` ([mods admin](https://code.claude.com/docs/en/plugins/mods/admin)).
+6. Whether colleagues' questions and answers, which can quote code and documents, may be stored on that server, and under which data rules.
