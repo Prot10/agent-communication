@@ -1,0 +1,430 @@
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import type { DirectoryResponse, Message } from "@agentcomm/protocol";
+import { MESSAGE_LOCK } from "../src/messages.ts";
+import {
+	type Fixture,
+	type Signed,
+	send,
+	start,
+	type Team,
+	team,
+} from "./helpers.ts";
+
+let server: Fixture;
+let t: Team;
+before(async () => {
+	server = await start();
+	t = await team(server);
+	await t.alice.call("PUT", `/v1/topics/${t.topic}/members/${t.alice.id}`, {
+		can_request_work: true,
+	});
+});
+after(() => server.stop());
+
+/** Sends and returns the message, failing the test when the server refuses. */
+async function sent(
+	from: Signed,
+	message: Record<string, unknown>,
+): Promise<Message> {
+	const { status, body } = await send(from, t.topic, message);
+	assert.equal(status, 201, JSON.stringify(body));
+	return body.message;
+}
+const refusal = async (from: Signed, message: Record<string, unknown>) => {
+	const { status, body } = await send(from, t.topic, message);
+	return [status, body.error];
+};
+const ask = (from: Signed, to: Signed, text = "How do refunds work?") =>
+	sent(from, { kind: "question", to: to.id, text });
+const directory = async (who: Signed): Promise<DirectoryResponse> =>
+	(await who.call("GET", "/v1/directory")).body;
+
+test("a question has one addressee, a member whose topic is not off", async () => {
+	const question = await ask(t.alice, t.bob);
+	assert.deepEqual(
+		[
+			question.kind,
+			question.sender.name,
+			question.addressee_id,
+			question.exchange,
+			question.reply_to,
+			question.topic.name,
+		],
+		["question", "Alice", t.bob.id, question.seq, null, "general"],
+	);
+	assert.deepEqual(await refusal(t.alice, { kind: "question", text: "?" }), [
+		400,
+		"invalid_request",
+	]);
+	assert.deepEqual(
+		await refusal(t.alice, { kind: "question", to: t.alice.id, text: "?" }),
+		[400, "self"],
+	);
+	assert.deepEqual(
+		await refusal(t.alice, {
+			kind: "question",
+			to: crypto.randomUUID(),
+			text: "?",
+		}),
+		[404, "not_a_member"],
+	);
+
+	await t.carol.call("PUT", `/v1/topics/${t.topic}/me`, { mode: "off" });
+	assert.deepEqual(
+		await refusal(t.alice, { kind: "question", to: t.carol.id, text: "?" }),
+		[409, "addressee_off"],
+	);
+	// Off refuses new questions, never a reply: Carol still answers and asks.
+	await ask(t.carol, t.alice);
+	await t.carol.call("PUT", `/v1/topics/${t.topic}/me`, { mode: "review" });
+});
+
+test("the sender learns whether the addressee's chat is bound and syncing", async () => {
+	const status = async () =>
+		(
+			await send(t.alice, t.topic, {
+				kind: "question",
+				to: t.bob.id,
+				text: "?",
+			})
+		).body.addressee;
+	assert.equal(await status(), "unbound");
+	await t.bob.call("PUT", `/v1/topics/${t.topic}/binding`, {
+		session: "bob-chat",
+	});
+	assert.equal(await status(), "offline");
+	await t.bob.call("POST", "/v1/sync", { session: "bob-chat", hold: 0 });
+	assert.equal(await status(), "online");
+	assert.equal(
+		(await send(t.alice, t.topic, { kind: "note", text: "FYI" })).body
+			.addressee,
+		null,
+	);
+});
+
+test("a reply goes to the asker and closes or continues the exchange", async () => {
+	const question = await ask(t.alice, t.bob);
+	assert.deepEqual(
+		await refusal(t.carol, {
+			kind: "final_answer",
+			reply_to: question.seq,
+			text: "Me!",
+		}),
+		[403, "not_addressee"],
+	);
+	assert.deepEqual(
+		await refusal(t.alice, {
+			kind: "final_answer",
+			reply_to: question.seq,
+			text: "Me!",
+		}),
+		[403, "not_addressee"],
+	);
+	assert.deepEqual(
+		await refusal(t.bob, {
+			kind: "final_answer",
+			reply_to: 999_999,
+			text: "?",
+		}),
+		[404, "not_found"],
+	);
+	assert.deepEqual(
+		await refusal(t.bob, {
+			kind: "work_result",
+			reply_to: question.seq,
+			outcome: "completed",
+			text: "Done",
+		}),
+		[409, "wrong_reply_kind"],
+	);
+
+	const counter = await sent(t.bob, {
+		kind: "answer_question",
+		reply_to: question.seq,
+		text: "Card or transfer?",
+	});
+	// The addressee and the exchange come from the message replied to.
+	assert.deepEqual(
+		[counter.addressee_id, counter.exchange, counter.reply_to],
+		[t.alice.id, question.seq, question.seq],
+	);
+	assert.deepEqual(
+		await refusal(t.bob, {
+			kind: "final_answer",
+			reply_to: question.seq,
+			text: "Again",
+		}),
+		[409, "already_replied"],
+	);
+
+	const final = await sent(t.alice, {
+		kind: "final_answer",
+		reply_to: counter.seq,
+		text: "Card.",
+	});
+	assert.deepEqual(
+		[final.addressee_id, final.exchange],
+		[t.bob.id, question.seq],
+	);
+	assert.deepEqual(
+		await refusal(t.bob, {
+			kind: "final_answer",
+			reply_to: final.seq,
+			text: "Thanks",
+		}),
+		[409, "wrong_reply_kind"],
+	);
+	const note = await sent(t.carol, { kind: "note", text: "Deploy at five." });
+	assert.deepEqual([note.addressee_id, note.exchange], [null, null]);
+	assert.deepEqual(
+		await refusal(t.bob, {
+			kind: "final_answer",
+			reply_to: note.seq,
+			text: "Ok",
+		}),
+		[403, "not_addressee"],
+	);
+});
+
+test("an exchange takes at most three answers with a question, from both sides", async () => {
+	let last = await ask(t.alice, t.bob);
+	const sides = [t.bob, t.alice, t.bob];
+	for (const side of sides) {
+		last = await sent(side, {
+			kind: "answer_question",
+			reply_to: last.seq,
+			text: "And then?",
+		});
+	}
+	assert.deepEqual(
+		await refusal(t.alice, {
+			kind: "answer_question",
+			reply_to: last.seq,
+			text: "And then?",
+		}),
+		[409, "question_cap"],
+	);
+	await sent(t.alice, {
+		kind: "final_answer",
+		reply_to: last.seq,
+		text: "That is all.",
+	});
+});
+
+test("the directory lists what a person owes and awaits, until it is answered", async () => {
+	const owedBefore = (await directory(t.bob)).owed.length;
+	const question = await ask(t.carol, t.bob, "Which port?");
+	const bob = await directory(t.bob);
+	assert.equal(bob.owed.length, owedBefore + 1);
+	assert.equal(bob.owed.at(-1)?.text, "Which port?");
+	assert.equal((await directory(t.carol)).awaited.at(-1)?.seq, question.seq);
+	await sent(t.bob, {
+		kind: "final_answer",
+		reply_to: question.seq,
+		text: "8080",
+	});
+	assert.equal((await directory(t.bob)).owed.length, owedBefore);
+	assert.ok(
+		!(await directory(t.carol)).awaited.some(
+			(message) => message.seq === question.seq,
+		),
+	);
+});
+
+test("history is read in pages, oldest first, and searched", async () => {
+	await sent(t.carol, {
+		kind: "note",
+		text: "The staging certificate expires on Friday.",
+	});
+	const page = (
+		await t.bob.call("GET", `/v1/topics/${t.topic}/messages?limit=3`)
+	).body.messages as Message[];
+	assert.equal(page.length, 3);
+	assert.ok((page[0]?.seq ?? 0) < (page[2]?.seq ?? 0));
+	const older = (
+		await t.bob.call(
+			"GET",
+			`/v1/topics/${t.topic}/messages?limit=3&before=${page[0]?.seq}`,
+		)
+	).body.messages as Message[];
+	assert.ok((older.at(-1)?.seq ?? 0) < (page[0]?.seq ?? 0));
+	const found = (
+		await t.bob.call(
+			"GET",
+			`/v1/topics/${t.topic}/messages?q=${encodeURIComponent("certificate staging")}`,
+		)
+	).body.messages as Message[];
+	assert.deepEqual(
+		found.map((message) => message.sender.name),
+		["Carol"],
+	);
+	assert.equal(
+		(await t.bob.call("GET", `/v1/topics/${t.topic}/messages?limit=0`)).status,
+		400,
+	);
+});
+
+test("a work request needs the right, starts only when its addressee accepts, and ends with a result", async () => {
+	const request = {
+		kind: "work_request",
+		to: t.alice.id,
+		text: "Rotate the staging certificate.",
+	};
+	assert.deepEqual(await refusal(t.bob, request), [403, "no_work_right"]);
+
+	const work = await sent(t.alice, { ...request, to: t.bob.id });
+	assert.deepEqual([work.work_state, work.exchange], ["submitted", work.seq]);
+	const result = {
+		kind: "work_result",
+		reply_to: work.seq,
+		outcome: "completed",
+		text: "Rotated.",
+	};
+	assert.deepEqual(await refusal(t.bob, result), [409, "work_not_accepted"]);
+	assert.deepEqual(
+		await refusal(t.bob, {
+			kind: "final_answer",
+			reply_to: work.seq,
+			text: "No.",
+		}),
+		[409, "wrong_reply_kind"],
+	);
+	// Only the addressee accepts.
+	assert.equal(
+		(await t.alice.call("POST", `/v1/work-requests/${work.seq}/accept`)).status,
+		404,
+	);
+	assert.equal(
+		(await t.carol.call("POST", `/v1/work-requests/${work.seq}/accept`)).status,
+		404,
+	);
+	const accepted = await t.bob.call(
+		"POST",
+		`/v1/work-requests/${work.seq}/accept`,
+	);
+	assert.deepEqual(
+		[accepted.status, accepted.body.work_state],
+		[200, "working"],
+	);
+	assert.equal(
+		(await t.bob.call("POST", `/v1/work-requests/${work.seq}/accept`)).body
+			.error,
+		"wrong_state",
+	);
+
+	// A question about the work is an exchange of its own; while it is open the request waits for input.
+	assert.deepEqual(
+		await refusal(t.carol, {
+			kind: "question",
+			to: t.alice.id,
+			work_ref: work.seq,
+			text: "?",
+		}),
+		[409, "not_your_work"],
+	);
+	const question = await sent(t.bob, {
+		kind: "question",
+		to: t.alice.id,
+		work_ref: work.seq,
+		text: "Staging only?",
+	});
+	assert.deepEqual(
+		[question.work_ref, question.exchange],
+		[work.seq, question.seq],
+	);
+	const state = async () =>
+		(await directory(t.bob)).owed.find((message) => message.seq === work.seq)
+			?.work_state;
+	assert.equal(await state(), "input-required");
+	await sent(t.alice, {
+		kind: "final_answer",
+		reply_to: question.seq,
+		text: "Yes.",
+	});
+	assert.equal(await state(), "working");
+
+	const done = await sent(t.bob, result);
+	assert.deepEqual(
+		[done.kind, done.addressee_id, done.exchange],
+		["work_result", t.alice.id, work.seq],
+	);
+	const [stored] =
+		await server.sql`select work_state from messages where seq = ${work.seq}`;
+	assert.equal(stored?.work_state, "completed");
+	assert.deepEqual(await refusal(t.bob, result), [409, "already_replied"]);
+	assert.equal(
+		(await t.alice.call("POST", `/v1/work-requests/${work.seq}/cancel`)).body
+			.error,
+		"wrong_state",
+	);
+});
+
+test("the addressee declines, the sender cancels", async () => {
+	const request = {
+		kind: "work_request",
+		to: t.bob.id,
+		text: "Rename the service.",
+	};
+	const first = await sent(t.alice, request);
+	assert.equal(
+		(await t.alice.call("POST", `/v1/work-requests/${first.seq}/decline`))
+			.status,
+		404,
+	);
+	assert.equal(
+		(await t.bob.call("POST", `/v1/work-requests/${first.seq}/decline`)).body
+			.work_state,
+		"rejected",
+	);
+	assert.equal(
+		(await t.bob.call("POST", `/v1/work-requests/${first.seq}/accept`)).body
+			.error,
+		"wrong_state",
+	);
+
+	const second = await sent(t.alice, request);
+	await t.bob.call("POST", `/v1/work-requests/${second.seq}/accept`);
+	assert.equal(
+		(await t.bob.call("POST", `/v1/work-requests/${second.seq}/cancel`)).status,
+		404,
+	);
+	assert.equal(
+		(await t.alice.call("POST", `/v1/work-requests/${second.seq}/cancel`)).body
+			.work_state,
+		"canceled",
+	);
+	assert.deepEqual(
+		await refusal(t.bob, {
+			kind: "work_result",
+			reply_to: second.seq,
+			outcome: "completed",
+			text: "Done",
+		}),
+		[409, "work_not_accepted"],
+	);
+	assert.equal(
+		(await t.bob.call("POST", "/v1/work-requests/abc/accept")).status,
+		404,
+	);
+});
+
+test("a message waits for the one being committed, so numbers follow the order of commits", async () => {
+	let release = () => {};
+	const held = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	const holder = server.sql.begin(async (tx) => {
+		await tx`select pg_advisory_xact_lock(${MESSAGE_LOCK})`;
+		await held;
+	});
+	const posting = send(t.alice, t.topic, { kind: "note", text: "after" });
+	const first = await Promise.race([
+		posting,
+		new Promise((resolve) => setTimeout(resolve, 300, "waiting")),
+	]);
+	assert.equal(first, "waiting");
+	release();
+	await holder;
+	assert.equal((await posting).status, 201);
+});

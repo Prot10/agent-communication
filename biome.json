@@ -10,6 +10,7 @@
 		"includes": [
 			"**",
 			"!spike",
+			"!package-lock.json",
 			"!packages/claude-mod/plugin/hooks/register.js",
 			"!**/*.md"
 		]

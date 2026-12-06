@@ -1,0 +1,32 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { connect, migrate } from "../src/db.ts";
+import { createDatabase } from "./helpers.ts";
+
+test("migrations build the schema from an empty database, once", async () => {
+	const database = await createDatabase();
+	const sql = connect(database.url);
+	try {
+		assert.deepEqual(await migrate(sql), ["001_init.sql"]);
+		assert.deepEqual(await migrate(sql), []);
+		const [row] =
+			await sql`select count(*)::int as tables from information_schema.tables
+			where table_schema = 'public'`;
+		assert.equal(row?.tables, 11);
+	} finally {
+		await sql.end();
+		await database.drop();
+	}
+});
+
+test("two copies of the server starting together apply each migration once", async () => {
+	const database = await createDatabase();
+	const copies = [connect(database.url), connect(database.url)];
+	try {
+		const applied = await Promise.all(copies.map(migrate));
+		assert.deepEqual(applied.flat(), ["001_init.sql"]);
+	} finally {
+		await Promise.all(copies.map((sql) => sql.end()));
+		await database.drop();
+	}
+});

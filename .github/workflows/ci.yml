@@ -6,6 +6,24 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # The current major and the minimum (docs/decisions.md, Stack).
+        postgres: [19, 18]
+    services:
+      postgres:
+        image: postgres:${{ matrix.postgres }}
+        env:
+          POSTGRES_USER: agentcomm
+          POSTGRES_PASSWORD: dev
+          POSTGRES_DB: agentcomm
+        ports: ["54319:5432"]
+        options: >-
+          --health-cmd "pg_isready -U agentcomm -d agentcomm"
+          --health-interval 2s --health-timeout 2s --health-retries 30
+      mailpit:
+        image: axllent/mailpit:v1.34.1
+        ports: ["1025:1025", "8025:8025"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
