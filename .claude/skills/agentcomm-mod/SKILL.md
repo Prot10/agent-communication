@@ -54,20 +54,42 @@ It warns, and passes, on a gating hook without `.catch`. `tool.check` has one be
 
 ## The panel
 
-Its order is the person's (6 Dec 2026): the first line is the state ("1 reply to review, 2 work requests" or "Nothing waits on you"), then the cards that wait for a press (drafts, work requests), the questions owed, the work accepted, the replies awaited, this chat's topic with what it exposes, the other topics, the tasks held and, last and dim, the account. A section with nothing in it is not drawn; an empty state says what to do next. One accent (`permission`) marks what waits for a press, `error` a failure, `warning` automatic mode only. The same sentence says what a bound chat exposes in the consent prompt and in the pane (`exposure` in `tools.ts`).
+Andrea, 6 Dec 2026, on a first panel that was one long list: too disorganised; it must be much more visual, with tabs, cards and a colour for each topic, and one glance must be enough. The same sentence says what a bound chat exposes in the consent prompt and in the pane (`exposure` in `tools.ts`). So the pane is five tabs, and each thing in a tab is one card:
 
-The pane must be right on `terminal` and on `desktop`: use only the elements both tables have (Box, Text, Button, Input, Select, Link, Progress) and branch on `e.surface` only where a surface paints wrong, as `card` does.
+| Tab | Holds | Count on the tab |
+|---|---|---|
+| Inbox | What waits on the person: drafts to review, work requests, questions with no draft | Yes |
+| Waiting | What they asked and has no reply yet | Yes |
+| Topics | One card a topic: who answers, the mode, the members, Bind or Unbind | No |
+| Tasks | Work they accepted and tasks their chat holds | Yes |
+| Account | Name, server, machines, Unlink | No |
+
+A card opens with its topic's pill (`Space/topic` on the topic's colour), then what it is in bold ("Reply to review", "Work request", "Question"), its states as outlined pills, a dim line saying who, the text, and its presses. A draft is read first: Send, Edit, Discard; Edit opens the field with Save and Cancel, so what is sent is always what the card shows. A tab with nothing says what to do next. Not linked, linking and a server that does not answer are whole-pane states with no tabs.
+
+### What the mod UI offers for this (declarations of 2.1.337, read 6 Dec 2026)
+
+- **No tabs, card, badge or icon element.** Every surface has Box, Text, Button, Input, Select, Link, Code, Markdown, Progress; the desktop adds Svg, Image, Client, Shader (`interface Elements`, line 5637). The rest is built from these.
+- **Tabs** are a row of Buttons and one value in `$.state` (line 4897): a `get` made while `ui.render` draws subscribes the pane, so a `set` from `onPress` draws it again with no `$.ui.invalidate`. The key must be declared in `plugin/types/index.d.ts` and its ref written as literals. The open tab is the plain filled Button; the others are `plain` and `dimColor`. Never `variant: "primary"` with `plain`: both surfaces then draw it like the others (line 1666, and the desktop's stylesheet).
+- **Colours.** `Color` is a theme key or any string (line 2379). The desktop passes through `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb()` and `hsl()`, maps the ANSI names (`red`, `blueBright`, ...) to its own palette, and draws anything else in the current colour; the terminal takes hex too and rounds it to the palette the terminal has. A raw colour does not follow the theme, so it must read on light and on dark by itself.
+- **A topic's colour** (`tagger` in `panel.ts`): eight fills, the dark steps of the data-viz skill's categorical palette, which pass its validator on a white and on a `#191919` surface; the ink on them is always `#191919` (4.7:1 or more on each). The id picks the fill and takes the next free one when an older topic has it: up to eight topics get eight colours, the same on every machine of the person. The name is always written on the fill, so the colour is never the only sign.
+- **A pill.** Terminal: a Text with `backgroundColor` and `color` (line 19648), a space each side. Desktop: a Box with `borderStyle: "round"`, `borderColor` and `backgroundColor` alike, `paddingX: 1`, `paddingY: 0`, and a `caption` Text inside: a border is the only way to a rounded corner there. A state is the same without the fill, in a theme key (`permission`, `warning`, `inactive`).
+- **A card.** Desktop: a Box with `borderStyle: "round"`, `borderColor` the topic's colour and `backgroundColor` the same colour at 8% (`#rrggbb14`); the app pads a bordered Box by itself. Terminal: no frame (the cut field, below), the pill opens the card and a blank row closes it.
+- A Button whose children hold a Box is a card that presses as a whole (line 1601): not used, since a card here holds several presses.
+
+The pane must be right on `terminal` and on `desktop`: use only the elements both tables have and branch on `e.surface` only where a surface paints differently, as `pill`, `frame` and `tabs` do.
 
 ### What the terminal paints (seen, Claude Code 2.1.337, 6 Dec 2026)
 
-- The pane docks at 38 columns in a 110-column terminal and is drawn inline, full width, in a narrow one. `e.props.bodyColumns` is its inner width: a Text of that many `─` is a rule.
+- The pane docks at 39 columns in a 110-column terminal and is drawn inline, full width, in a narrow one. `e.props.bodyColumns` is its inner width.
 - `size` is ignored; `semibold` and `bold` are both bold; `dimColor` is grey. Hierarchy comes from bold, dim, blank rows and order.
 - Step gaps are rows: `xs` and `sm` none, `md` and `lg` one. A number is rows down and cells across.
-- A Button is `[ label ]`; `variant: "primary"` and `dimColor` change its colour only.
-- **A multi-row Input inside a Box with a border or a padding is cut while it has the focus**: one line with an ellipsis, the rest blank, though what is typed is kept. In a plain column it wraps and follows the cursor. So the cards are ruled off on the terminal, not framed.
+- A Button is `[ label ]`; `variant: "primary"` and `dimColor` change its colour only. `plain` draws the label alone; a Text child with `inverse` makes it a highlighted chip.
+- The dock holds 39 cells: "Inbox 3 Waiting 2 Topics Tasks 2 Account" is 40, so the last tab wraps when three tabs carry a count. Keep tab names short.
+- After a press that redraws the pane the focus may be back at the prompt: check where the focus is (`capture-pane -e`, the inverted element or the `⏎` hint) before `send-keys` of text, or it is submitted to the model.
+- **A multi-row Input inside a Box with a border or a padding is cut while it has the focus**: one line with an ellipsis, the rest blank, though what is typed is kept. In a plain column it wraps and follows the cursor. So a card has no frame on the terminal.
 - A focused Input keeps `submitLabel.length + 4` columns beside it for the hint (`⏎ save`) and wraps in the rest: count the rows with that width.
 - An Input's `label` is drawn as `Label: ` before the field and indents every row of a multi-row field; a Select's `label` draws `Label: option ▾`. Leave both out and say it in a dim line above.
-- An Input keeps what is typed across a redraw that gives the same `value`; `onInput` gets every change. Send reads the typed text from there, since the person may press Send without Enter.
+- An Input keeps what is typed across a redraw that gives the same `value`; `onInput` gets every change. A Save button reads the typed text from there: a press does not carry the field.
 - `RenderChildren` takes `false`, `null` and `undefined`: write `condition && element`.
 - Tab walks the Buttons, Inputs and Selects; Escape closes a pane opened with `closeOnEscape`.
 
@@ -79,6 +101,7 @@ The pane must be right on `terminal` and on `desktop`: use only the elements bot
 - Theme colours that exist there: `text`, `inactive`, `subtle`, `error`, `success`, `warning`, `claude`, `permission` (accent). An unknown name is the current colour.
 - A `Link` is an anchor only for `https:` and for `http://localhost`, `127.0.0.1`, `[::1]`.
 - `placement: "widget"` is the minimised pane: draw the state and nothing to press.
+- Buttons: the default one is filled (secondary fill, control height); `variant: "primary"` is the app's primary fill; `plain` is a bare label with a ghost hover, and ignores `variant`; `dimColor` is the secondary text colour until hovered.
 
 ## Seeing the panel
 
