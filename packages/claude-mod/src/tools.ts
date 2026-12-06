@@ -3,7 +3,13 @@
 // answers a colleague does not wait for a prompt nobody sees. The others go
 // through the chat's own permissions, and the gate refuses them in that turn.
 import { findMember, findTopic, NotFound } from "@agentcomm/client-core";
-import type { Message, PostMessageRequest } from "@agentcomm/protocol";
+import type {
+	Decision,
+	Message,
+	PostMessageRequest,
+	Task,
+	TaskAction,
+} from "@agentcomm/protocol";
 import type { ToolSpec } from "claude-code";
 import {
 	type $,
@@ -196,7 +202,7 @@ const directory: Handler = async ($, chat) => {
 		messages.length
 			? `\n\n${title}\n${messages.map((message) => `  [${message.topic.name}] ${line(message)}`).join("\n")}`
 			: "";
-	return `Your user is ${directory.me.name} <${directory.me.email}>.\n\n${spaces.join("\n\n") || "No spaces yet: the manage tool creates one."}${list("Owed by your user (answer with the reply tool):", directory.owed)}${list("Awaited by your user:", directory.awaited)}`;
+	return `Your user is ${directory.me.name} <${directory.me.email}>.\n\n${spaces.join("\n\n") || "No spaces yet: the manage tool creates one."}${list("Owed by your user (answer with the reply tool):", directory.owed)}${list("Awaited by your user:", directory.awaited)}${directory.tasks.length ? `\n\nTasks your user holds:\n${directory.tasks.map((held) => `  [${held.topic.name}] ${taskLine(held)}`).join("\n")}` : ""}`;
 };
 
 /** Asks the person; false when they refuse or, in a headless run, when there is nobody to ask. */
@@ -366,6 +372,69 @@ const manage: Handler = async ($, chat, input) => {
 };
 
 /** The members of the space a topic belongs to. */
+const minute = (time: string): string => time.slice(0, 16).replace("T", " ");
+export const taskLine = (task: Task): string =>
+	`#${task.id} [${task.claimed_by ? `claimed by ${task.claimed_by.name} until ${minute(task.lease_until ?? "")} UTC` : task.status}] ${task.title}${task.body ? `: ${task.body}` : ""}`;
+
+const TASK_ACTIONS = ["claim", "release", "done", "cancel"] as const;
+
+const task: Handler = async ($, chat, input) => {
+	const { client, directory } = await directoryOf($, chat);
+	const action = TASK_ACTIONS.find((one) => one === input.action);
+	if (action !== undefined) {
+		const changed = await client.task(
+			Number(input.id),
+			action satisfies TaskAction,
+			chat.session,
+		);
+		await refresh($, chat);
+		return action === "claim"
+			? `Task #${changed.id} is yours until ${minute(changed.lease_until ?? "")} UTC. Each turn this chat completes renews the claim; mark it done or release it when you stop.`
+			: `Task #${changed.id} is ${changed.status}.`;
+	}
+	const { topic } = findTopic(directory, text(input.topic));
+	if (input.action === "add") {
+		const added = await client.addTask(topic.id, {
+			title: text(input.title),
+			body: text(input.body),
+		});
+		return `Added task #${added.id} to "${topic.name}". Nobody holds it until a chat claims it.`;
+	}
+	const { tasks } = await client.tasks(topic.id, input.all === true);
+	return tasks.length === 0
+		? `No ${input.all === true ? "" : "open "}tasks in "${topic.name}".`
+		: `Tasks of "${topic.name}":\n${tasks.map(taskLine).join("\n")}`;
+};
+
+const decisionLine = (one: Decision): string =>
+	`#${one.id} ${one.decided_at.slice(0, 10)} by ${one.decided_by.name}${one.superseded_by ? ` (replaced by #${one.superseded_by})` : ""}${one.supersedes ? ` (replaces #${one.supersedes})` : ""}: ${one.decision}\n    Why: ${one.why}${one.set_aside ? `\n    Set aside: ${one.set_aside}` : ""}`;
+
+const decision: Handler = async ($, chat, input) => {
+	const { client, directory } = await directoryOf($, chat);
+	const { topic } = findTopic(directory, text(input.topic));
+	if (input.action !== "record") {
+		const { decisions } = await client.decisions(
+			topic.id,
+			text(input.query) || undefined,
+		);
+		return decisions.length === 0
+			? `No decisions${text(input.query) ? " match" : " recorded"} in "${topic.name}".`
+			: `Decisions of "${topic.name}", oldest first:\n${decisions.map(decisionLine).join("\n")}`;
+	}
+	const supersedes =
+		typeof input.supersedes === "number" ? input.supersedes : undefined;
+	// A decision is the person's: the agent records it only once they confirm.
+	const question = `Record this decision in "${topic.name}"${supersedes ? `, replacing #${supersedes}` : ""}?\n\nDecision: ${text(input.decision)}\nWhy: ${text(input.why)}${text(input.set_aside) ? `\nSet aside: ${text(input.set_aside)}` : ""}`;
+	if (!(await confirmed($, question, "Record"))) return NOT_CONFIRMED;
+	const recorded = await client.recordDecision(topic.id, {
+		decision: text(input.decision),
+		why: text(input.why),
+		set_aside: text(input.set_aside),
+		...(supersedes === undefined ? {} : { supersedes }),
+	});
+	return `Recorded as decision #${recorded.id} in "${topic.name}".`;
+};
+
 function allSpaceMembers(
 	directory: Awaited<ReturnType<typeof directoryOf>>["directory"],
 	topicId: string,
@@ -537,6 +606,51 @@ export const PERMITTED: ToolSpec[] = [
 		whenToUse:
 			"When the user asks to create a space or topic, invite someone, or change who is in a topic.",
 	},
+	{
+		name: "task",
+		description:
+			"The shared tasks of an Agent Communication topic. list (topic; all: true also shows closed ones); add (topic, title, body); claim (id) takes a task for this chat for 30 minutes, renewed by each turn this chat completes, so two agents never do the same work; release (id) gives it back; done (id) closes a task this chat holds; cancel (id) withdraws one your user created.",
+		inputSchema: {
+			type: "object",
+			properties: {
+				action: {
+					type: "string",
+					enum: ["list", "add", "claim", "release", "done", "cancel"],
+				},
+				topic: TOPIC,
+				id: { type: "integer", description: "The task's number." },
+				title: string("The task in a line."),
+				body: string("What done looks like, complete in itself."),
+				all: { type: "boolean" },
+			},
+			required: ["action"],
+		},
+		whenToUse:
+			"Before starting work that a colleague's agent might also start, and to share or close a piece of work in a topic.",
+	},
+	{
+		name: "decision",
+		description:
+			"The record of decisions of an Agent Communication topic. list (topic, query) reads it; record (topic, decision, why, set_aside, supersedes: the number of the decision it replaces) adds one after your user confirms it in a prompt. Records are never changed: a new decision replaces an old one.",
+		inputSchema: {
+			type: "object",
+			properties: {
+				action: { type: "string", enum: ["list", "record"] },
+				topic: TOPIC,
+				query: string("Words to search the decisions for."),
+				decision: string("What was decided, in a sentence."),
+				why: string("The reason."),
+				set_aside: string("The alternatives that were not chosen."),
+				supersedes: {
+					type: "integer",
+					description: "The number of the decision this one replaces.",
+				},
+			},
+			required: ["action", "topic"],
+		},
+		whenToUse:
+			"To check what a team decided before proposing a change, and to record a decision the user has just taken.",
+	},
 ];
 
 /**
@@ -561,6 +675,10 @@ export async function serve($: $, chat: Chat, name: string, input: Input) {
 				return { result: await bind($, chat, input) };
 			case "manage":
 				return { result: await manage($, chat, input) };
+			case "task":
+				return { result: await task($, chat, input) };
+			case "decision":
+				return { result: await decision($, chat, input) };
 			default:
 				return { deny: `No tool "${name}".` };
 		}

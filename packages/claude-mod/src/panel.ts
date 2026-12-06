@@ -23,7 +23,7 @@ import {
 	forgetToken,
 	storeToken,
 } from "./sync.ts";
-import { bindChat, sendable } from "./tools.ts";
+import { bindChat, sendable, taskLine } from "./tools.ts";
 
 const TITLE = "Agent Communication";
 export const openPane = ($: $) =>
@@ -356,6 +356,12 @@ export function pane($: $, e: RenderInput, chat: Chat, serverUrl: string) {
 			waiting(
 				directory.awaited,
 				(message) => `to ${message.addressee?.name ?? "?"}`,
+			),
+		),
+		...section(
+			"Tasks you hold",
+			directory.tasks.map((task) =>
+				line(`[${task.topic.name}] ${taskLine(task)}`),
 			),
 		),
 		...section(

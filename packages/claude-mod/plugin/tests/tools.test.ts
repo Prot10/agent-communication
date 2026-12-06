@@ -2,12 +2,14 @@ import type { On } from "claude-code";
 import { expect, mock, test } from "claude-code/testing";
 import {
 	AGENT,
+	ALICE,
 	CHAT,
 	call,
 	directory,
 	message,
 	OPTIONS,
 	START,
+	TOPIC,
 	turnEnd,
 	world,
 } from "./fixtures/world.ts";
@@ -256,5 +258,100 @@ test(
 			/not linked.*\/agentcomm/,
 		);
 		expect(server.calls).toEqual([]);
+	},
+);
+
+test(
+	"a task is claimed for this chat, whose completed turns keep it; a decision is recorded only when the person confirms",
+	OPTIONS,
+	async ($, on) => {
+		const server = world(on);
+		session(on);
+		let answer = "Cancel";
+		const asked: string[] = [];
+		on("tool.call", { tool: "AskUserQuestion" }, (_$, e) => {
+			const [{ question }] = e.questions as [{ question: string }];
+			asked.push(question);
+			return { result: { answers: { [question]: answer } } };
+		});
+		const task = {
+			id: 7,
+			topic: TOPIC,
+			title: "Rotate the key",
+			body: "",
+			status: "open",
+			created_by: ALICE,
+			claimed_by: null,
+			lease_until: null,
+			created_at: "2026-12-06T10:00:00.000Z",
+		};
+		server.answer = ({ method, path }) => {
+			if (path.endsWith("/tasks"))
+				return {
+					status: 200,
+					body: method === "GET" ? { tasks: [task] } : task,
+				};
+			if (path === "/v1/tasks/7/claim")
+				return {
+					status: 200,
+					body: {
+						...task,
+						status: "claimed",
+						claimed_by: ALICE,
+						lease_until: "2026-12-06T10:30:00.000Z",
+					},
+				};
+			if (path.endsWith("/decisions")) return { status: 201, body: { id: 3 } };
+			return undefined;
+		};
+
+		expect(
+			(await $.tool.run(call("task", { action: "list", topic: "general" })))
+				.result,
+		).toBe('Tasks of "general":\n#7 [open] Rotate the key');
+		expect(
+			(await $.tool.run(call("task", { action: "claim", id: 7 }))).result,
+		).toMatch(/^Task #7 is yours until 2026-12-06 10:30 UTC\./);
+		expect(server.sent("POST", "/v1/tasks/7/claim")[0]?.body).toEqual({
+			session: CHAT,
+		});
+
+		const record = call("decision", {
+			action: "record",
+			topic: "general",
+			decision: "Deploy on Tuesdays",
+			why: "Nobody watches on Friday night",
+			supersedes: 2,
+		});
+		expect((await $.tool.run(record)).result).toMatch(/did not confirm/);
+		expect(server.sent("POST", `/v1/topics/${TOPIC.id}/decisions`)).toEqual([]);
+		expect(asked[0]).toBe(
+			'Record this decision in "general", replacing #2?\n\nDecision: Deploy on Tuesdays\nWhy: Nobody watches on Friday night',
+		);
+		answer = "Record";
+		expect((await $.tool.run(record)).result).toBe(
+			'Recorded as decision #3 in "general".',
+		);
+		expect(
+			server.sent("POST", `/v1/topics/${TOPIC.id}/decisions`)[0]?.body,
+		).toEqual({
+			decision: "Deploy on Tuesdays",
+			why: "Nobody watches on Friday night",
+			set_aside: "",
+			supersedes: 2,
+		});
+
+		// A turn of this chat ends: the next call to the server says so, once.
+		await server.clock.settle();
+		await $.turn.complete(turnEnd("t1"));
+		server.sync({ cursor: 1, refresh: false, context: [], turn: [] });
+		await server.clock.settle();
+		server.sync({ cursor: 1, refresh: false, context: [], turn: [] });
+		await server.clock.settle();
+		expect(
+			server
+				.sent("POST", "/v1/sync")
+				.map((sync) => (sync.body as { is_active?: boolean }).is_active),
+		).toEqual([undefined, true, undefined]);
 	},
 );

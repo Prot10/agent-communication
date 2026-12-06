@@ -68,6 +68,8 @@ export function register(on: On, options: PluginOptions) {
 		if ((await gateOf($))?.turnId === e.turnId) await openGate($);
 		const chat = await chatOf($);
 		if (chat.answering?.hasStarted) chat.answering.end();
+		// A chat that works keeps the tasks it holds; one that only polls lets them go.
+		chat.loop?.active();
 		return done;
 	});
 

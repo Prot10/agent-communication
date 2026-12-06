@@ -59,6 +59,12 @@ function createClient(transport, baseUrl, token) {
 			return call("GET", `${topic(topicId)}/messages${search && `?${search}`}`);
 		},
 		work: (seq, action) => call("POST", `/v1/work-requests/${seq}/${action}`),
+		tasks: (topicId, all = false) => call("GET", `${topic(topicId)}/tasks${all ? "?all=true" : ""}`),
+		addTask: (topicId, request) => call("POST", `${topic(topicId)}/tasks`, request),
+		/** `session`: the chat that claims, whose turns keep the claim. */
+		task: (id, action, session) => call("POST", `/v1/tasks/${id}/${action}`, action === "claim" ? { session } : void 0),
+		decisions: (topicId, q) => call("GET", `${topic(topicId)}/decisions${q ? `?${new URLSearchParams({ q })}` : ""}`),
+		recordDecision: (topicId, request) => call("POST", `${topic(topicId)}/decisions`, request),
 		sync: (request) => call("POST", "/v1/sync", request, (request.hold ?? 25) * 1e3 + HOLD_MARGIN_MS)
 	};
 }
@@ -137,18 +143,22 @@ const RETRY_CAP_MS = 6e4;
 const retryDelay = (failures, random = Math.random()) => Math.round(random * Math.min(RETRY_CAP_MS, RETRY_BASE_MS * 2 ** failures));
 function startSync(deps) {
 	const started = /* @__PURE__ */ new Set();
+	let isActive = false;
 	async function run() {
 		let since = await deps.cursor.read();
 		let ended = deps.ended;
 		let failures = 0;
 		while (await deps.isCurrent()) {
 			const delivered = [...started];
+			const wasActive = isActive;
+			isActive = false;
 			try {
 				const response = await deps.client.sync({
 					session: deps.session,
 					since,
 					delivered,
-					ended
+					ended,
+					...wasActive ? { is_active: true } : {}
 				});
 				for (const seq of delivered) started.delete(seq);
 				ended = void 0;
@@ -158,6 +168,7 @@ function startSync(deps) {
 				since = response.cursor;
 				await deps.cursor.write(since);
 			} catch (error) {
+				isActive ||= wasActive;
 				deps.report(error);
 				if (error instanceof Refused && error.status === 401) return "unlinked";
 				failures += 1;
@@ -168,6 +179,9 @@ function startSync(deps) {
 	}
 	return {
 		delivered: (seq) => void started.add(seq),
+		active() {
+			isActive = true;
+		},
 		done: run()
 	};
 }
@@ -507,7 +521,7 @@ const directory = async ($, chat) => {
 		return `Space "${space.name}" (your user is ${space.my_role === "owner" ? "an owner" : "a member"}). People: ${people.join(", ")}.\n${topics.join("\n") || "  No topics yet."}`;
 	});
 	const list = (title, messages) => messages.length ? `\n\n${title}\n${messages.map((message) => `  [${message.topic.name}] ${line(message)}`).join("\n")}` : "";
-	return `Your user is ${directory.me.name} <${directory.me.email}>.\n\n${spaces.join("\n\n") || "No spaces yet: the manage tool creates one."}${list("Owed by your user (answer with the reply tool):", directory.owed)}${list("Awaited by your user:", directory.awaited)}`;
+	return `Your user is ${directory.me.name} <${directory.me.email}>.\n\n${spaces.join("\n\n") || "No spaces yet: the manage tool creates one."}${list("Owed by your user (answer with the reply tool):", directory.owed)}${list("Awaited by your user:", directory.awaited)}${directory.tasks.length ? `\n\nTasks your user holds:\n${directory.tasks.map((held) => `  [${held.topic.name}] ${taskLine(held)}`).join("\n")}` : ""}`;
 };
 /** Asks the person; false when they refuse or, in a headless run, when there is nobody to ask. */
 const confirmed = async ($, question, yes) => await $.ui.ask(question, [yes, "Cancel"]).catch(() => "") === yes;
@@ -581,6 +595,48 @@ const manage = async ($, chat, input) => {
 	}
 };
 /** The members of the space a topic belongs to. */
+const minute = (time) => time.slice(0, 16).replace("T", " ");
+const taskLine = (task) => `#${task.id} [${task.claimed_by ? `claimed by ${task.claimed_by.name} until ${minute(task.lease_until ?? "")} UTC` : task.status}] ${task.title}${task.body ? `: ${task.body}` : ""}`;
+const TASK_ACTIONS = [
+	"claim",
+	"release",
+	"done",
+	"cancel"
+];
+const task = async ($, chat, input) => {
+	const { client, directory } = await directoryOf($, chat);
+	const action = TASK_ACTIONS.find((one) => one === input.action);
+	if (action !== void 0) {
+		const changed = await client.task(Number(input.id), action, chat.session);
+		await refresh($, chat);
+		return action === "claim" ? `Task #${changed.id} is yours until ${minute(changed.lease_until ?? "")} UTC. Each turn this chat completes renews the claim; mark it done or release it when you stop.` : `Task #${changed.id} is ${changed.status}.`;
+	}
+	const { topic } = findTopic(directory, text(input.topic));
+	if (input.action === "add") return `Added task #${(await client.addTask(topic.id, {
+		title: text(input.title),
+		body: text(input.body)
+	})).id} to "${topic.name}". Nobody holds it until a chat claims it.`;
+	const { tasks } = await client.tasks(topic.id, input.all === true);
+	return tasks.length === 0 ? `No ${input.all === true ? "" : "open "}tasks in "${topic.name}".` : `Tasks of "${topic.name}":\n${tasks.map(taskLine).join("\n")}`;
+};
+const decisionLine = (one) => `#${one.id} ${one.decided_at.slice(0, 10)} by ${one.decided_by.name}${one.superseded_by ? ` (replaced by #${one.superseded_by})` : ""}${one.supersedes ? ` (replaces #${one.supersedes})` : ""}: ${one.decision}\n    Why: ${one.why}${one.set_aside ? `\n    Set aside: ${one.set_aside}` : ""}`;
+const decision = async ($, chat, input) => {
+	const { client, directory } = await directoryOf($, chat);
+	const { topic } = findTopic(directory, text(input.topic));
+	if (input.action !== "record") {
+		const { decisions } = await client.decisions(topic.id, text(input.query) || void 0);
+		return decisions.length === 0 ? `No decisions${text(input.query) ? " match" : " recorded"} in "${topic.name}".` : `Decisions of "${topic.name}", oldest first:\n${decisions.map(decisionLine).join("\n")}`;
+	}
+	const supersedes = typeof input.supersedes === "number" ? input.supersedes : void 0;
+	const question = `Record this decision in "${topic.name}"${supersedes ? `, replacing #${supersedes}` : ""}?\n\nDecision: ${text(input.decision)}\nWhy: ${text(input.why)}${text(input.set_aside) ? `\nSet aside: ${text(input.set_aside)}` : ""}`;
+	if (!await confirmed($, question, "Record")) return NOT_CONFIRMED;
+	return `Recorded as decision #${(await client.recordDecision(topic.id, {
+		decision: text(input.decision),
+		why: text(input.why),
+		set_aside: text(input.set_aside),
+		...supersedes === void 0 ? {} : { supersedes }
+	})).id} in "${topic.name}".`;
+};
 function allSpaceMembers(directory, topicId) {
 	return directory.spaces.find((space) => space.topics.some((topic) => topic.id === topicId))?.members ?? [];
 }
@@ -744,6 +800,60 @@ const PERMITTED = [
 			required: ["action"]
 		},
 		whenToUse: "When the user asks to create a space or topic, invite someone, or change who is in a topic."
+	},
+	{
+		name: "task",
+		description: "The shared tasks of an Agent Communication topic. list (topic; all: true also shows closed ones); add (topic, title, body); claim (id) takes a task for this chat for 30 minutes, renewed by each turn this chat completes, so two agents never do the same work; release (id) gives it back; done (id) closes a task this chat holds; cancel (id) withdraws one your user created.",
+		inputSchema: {
+			type: "object",
+			properties: {
+				action: {
+					type: "string",
+					enum: [
+						"list",
+						"add",
+						"claim",
+						"release",
+						"done",
+						"cancel"
+					]
+				},
+				topic: TOPIC,
+				id: {
+					type: "integer",
+					description: "The task's number."
+				},
+				title: string("The task in a line."),
+				body: string("What done looks like, complete in itself."),
+				all: { type: "boolean" }
+			},
+			required: ["action"]
+		},
+		whenToUse: "Before starting work that a colleague's agent might also start, and to share or close a piece of work in a topic."
+	},
+	{
+		name: "decision",
+		description: "The record of decisions of an Agent Communication topic. list (topic, query) reads it; record (topic, decision, why, set_aside, supersedes: the number of the decision it replaces) adds one after your user confirms it in a prompt. Records are never changed: a new decision replaces an old one.",
+		inputSchema: {
+			type: "object",
+			properties: {
+				action: {
+					type: "string",
+					enum: ["list", "record"]
+				},
+				topic: TOPIC,
+				query: string("Words to search the decisions for."),
+				decision: string("What was decided, in a sentence."),
+				why: string("The reason."),
+				set_aside: string("The alternatives that were not chosen."),
+				supersedes: {
+					type: "integer",
+					description: "The number of the decision this one replaces."
+				}
+			},
+			required: ["action", "topic"]
+		},
+		whenToUse: "To check what a team decided before proposing a change, and to record a decision the user has just taken."
 	}
 ];
 /**
@@ -761,6 +871,8 @@ async function serve($, chat, name, input) {
 			case "directory": return { result: await directory($, chat, input) };
 			case "bind": return { result: await bind($, chat, input) };
 			case "manage": return { result: await manage($, chat, input) };
+			case "task": return { result: await task($, chat, input) };
+			case "decision": return { result: await decision($, chat, input) };
 			default: return { deny: `No tool "${name}".` };
 		}
 	} catch (error) {
@@ -1002,6 +1114,7 @@ function pane($, e, chat, serverUrl) {
 		...section("Questions you owe", waiting(owed.filter((message) => message.kind !== "work_request"), (message) => `from ${message.sender.name}`)),
 		...section("Your work in progress", waiting(owed.filter((message) => message.kind === "work_request" && !isWaitingWork(message)), (message) => `for ${message.sender.name}`)),
 		...section("You are waiting for", waiting(directory.awaited, (message) => `to ${message.addressee?.name ?? "?"}`)),
+		...section("Tasks you hold", directory.tasks.map((task) => line(`[${task.topic.name}] ${taskLine(task)}`))),
 		...section("Topics", topicRows.length > 0 ? topicRows : [dim("None yet. Ask your agent to create a space and a topic.")]),
 		...section("Account", account)
 	]);
@@ -1051,6 +1164,7 @@ function register(on, options) {
 		if ((await gateOf($))?.turnId === e.turnId) await openGate($);
 		const chat = await chatOf($);
 		if (chat.answering?.hasStarted) chat.answering.end();
+		chat.loop?.active();
 		return done;
 	});
 	on("tool.check", async ($, e, next) => {
