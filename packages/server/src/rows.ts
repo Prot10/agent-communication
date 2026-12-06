@@ -11,7 +11,8 @@ export const OPEN_WORK = ["submitted", "working"];
  * input-required while a question its chat asked about it is open.
  */
 export const messageColumns = (sql: Sql) => sql`
-	m.seq, m.kind, m.by, m.addressee_id, m.reply_to, m.work_ref, m.text, m.created_at,
+	m.seq, m.kind, m.by, m.addressee_id, m.reply_to,
+	(select name from users where id = m.addressee_id) as addressee_name, m.work_ref, m.text, m.created_at,
 	t.id as topic_id, t.name as topic_name, u.id as sender_id, u.name as sender_name,
 	coalesce(m.exchange, case when m.kind in ('question', 'work_request') then m.seq end) as exchange,
 	case when m.work_state = 'working' and exists (
@@ -27,7 +28,10 @@ export function toMessage(row: any): Message {
 		kind: row.kind,
 		sender: { id: row.sender_id, name: row.sender_name },
 		by: row.by,
-		addressee_id: row.addressee_id,
+		addressee: row.addressee_id && {
+			id: row.addressee_id,
+			name: row.addressee_name,
+		},
 		reply_to: row.reply_to,
 		exchange: row.exchange,
 		work_state: row.work_state,

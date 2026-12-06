@@ -46,7 +46,7 @@ test("a question has one addressee, a member whose topic is not off", async () =
 		[
 			question.kind,
 			question.sender.name,
-			question.addressee_id,
+			question.addressee?.id,
 			question.exchange,
 			question.reply_to,
 			question.topic.name,
@@ -146,7 +146,7 @@ test("a reply goes to the asker and closes or continues the exchange", async () 
 	});
 	// The addressee and the exchange come from the message replied to.
 	assert.deepEqual(
-		[counter.addressee_id, counter.exchange, counter.reply_to],
+		[counter.addressee?.id, counter.exchange, counter.reply_to],
 		[t.alice.id, question.seq, question.seq],
 	);
 	assert.deepEqual(
@@ -164,7 +164,7 @@ test("a reply goes to the asker and closes or continues the exchange", async () 
 		text: "Card.",
 	});
 	assert.deepEqual(
-		[final.addressee_id, final.exchange],
+		[final.addressee?.id, final.exchange],
 		[t.bob.id, question.seq],
 	);
 	assert.deepEqual(
@@ -176,7 +176,7 @@ test("a reply goes to the asker and closes or continues the exchange", async () 
 		[409, "wrong_reply_kind"],
 	);
 	const note = await sent(t.carol, { kind: "note", text: "Deploy at five." });
-	assert.deepEqual([note.addressee_id, note.exchange], [null, null]);
+	assert.deepEqual([note.addressee, note.exchange], [null, null]);
 	assert.deepEqual(
 		await refusal(t.bob, {
 			kind: "final_answer",
@@ -346,7 +346,7 @@ test("a work request needs the right, starts only when its addressee accepts, an
 
 	const done = await sent(t.bob, result);
 	assert.deepEqual(
-		[done.kind, done.addressee_id, done.exchange],
+		[done.kind, done.addressee?.id, done.exchange],
 		["work_result", t.alice.id, work.seq],
 	);
 	const [stored] =

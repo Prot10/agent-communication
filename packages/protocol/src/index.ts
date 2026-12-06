@@ -163,7 +163,8 @@ export const Message = z.object({
 	kind: MessageKind,
 	sender: z.object({ id: Id, name: z.string() }),
 	by: Author,
-	addressee_id: Id.nullable(),
+	/** The one who owes or receives the reply; null on a note. */
+	addressee: z.object({ id: Id, name: z.string() }).nullable(),
 	reply_to: Seq.nullable(),
 	/** The question or work request the exchange started with. */
 	exchange: Seq.nullable(),
