@@ -6,6 +6,8 @@ declare module "claude-code" {
 			 * message it answers, and the subagents that already ran when it began.
 			 */
 			gate: { turnId: string; seq: number; agents: string[] } | null;
+			/** The tab the pane shows. */
+			tab: "inbox" | "waiting" | "topics" | "tasks" | "account";
 		};
 	}
 }

@@ -1,11 +1,23 @@
 // What the person sees and presses: a row in the band above the prompt and
-// a pane that puts first what waits on them, then what they wait on, this
-// chat's topics, the other topics and, last, the account. Sending a drafted
-// reply, accepting work, binding a chat and switching a topic to automatic
-// are presses here, never calls of the agent.
+// a pane of tabs: what waits on them, what they wait on, the topics, the
+// work their agent holds and, last, the account. Each thing is a card under
+// its topic's colour. Sending a drafted reply, accepting work, binding a chat
+// and switching a topic to automatic are presses here, never calls of the
+// agent.
 import { workFrame } from "@agentcomm/client-core";
-import type { Device, Message, Mode, Task } from "@agentcomm/protocol";
-import type { Color, RenderChildren, RenderInput, Space } from "claude-code";
+import type {
+	Device,
+	DirectoryResponse,
+	Message,
+	Mode,
+} from "@agentcomm/protocol";
+import type {
+	Color,
+	PluginState,
+	RenderChildren,
+	RenderInput,
+	Space,
+} from "claude-code";
 import {
 	type $,
 	type Chat,
@@ -28,8 +40,13 @@ import { bindChat, exposure, listed, sendable } from "./tools.ts";
 
 const TITLE = "Agent Communication";
 
-/** Opens the pane and reads the server again: it shows what holds now, not what the last sync left. */
-export async function openPane($: $, chat: Chat): Promise<void> {
+type Tab = PluginState["agent-communication"]["tab"];
+/** Where the host keeps the tab the pane shows: a press writes it, and the pane that read it is drawn again. */
+const TAB = { plugin: "agent-communication", key: "tab" } as const;
+
+/** Opens the pane, on a tab when one is named, and reads the server again: it shows what holds now, not what the last sync left. */
+export async function openPane($: $, chat: Chat, tab?: Tab): Promise<void> {
+	if (tab) await $.state.set(TAB, tab);
 	await $.ui.open({ id: PANE, title: TITLE, focus: true, closeOnEscape: true });
 	void refresh($, chat).catch((error) => failed($, chat, error));
 }
@@ -49,19 +66,8 @@ const isWork = (message: Message) => message.kind === "work_request";
 /** The machines of this person, read when the pane asks for them. */
 const machines = new Map<Chat, Device[]>();
 
-/**
- * What the person typed in a draft's field and did not save, with the text it
- * was typed over: Send sends what the field shows.
- */
-const typed = new Map<number, { over: string; text: string }>();
-
-/** The draft as its field shows it. */
-function shown(draft: Draft): Draft {
-	const field = typed.get(draft.seq);
-	return field && field.over === draft.text && field.text !== draft.text
-		? { ...draft, text: field.text, by: "person" }
-		: draft;
-}
+/** The drafts being edited, each with what its field holds: Save has no other way to read it. */
+const typed = new Map<number, string>();
 
 /** Links this machine: shows the code to type on the server's page, then waits for the approval. */
 async function link($: $, chat: Chat, serverUrl: string): Promise<void> {
@@ -106,6 +112,17 @@ async function discardDraft($: $, draft: Draft): Promise<void> {
 	typed.delete(draft.seq);
 }
 
+/** Keeps the person's edit of a draft and closes its field. */
+async function saveDraft($: $, draft: Draft, text: string): Promise<void> {
+	if (text !== draft.text)
+		await $.store.set(draftKey(draft.seq), {
+			...draft,
+			text,
+			by: "person",
+		} satisfies Draft);
+	typed.delete(draft.seq);
+}
+
 /** Starts the work the person accepted, in a turn that counts as theirs. */
 async function acceptWork($: $, chat: Chat, request: Message): Promise<void> {
 	await chat.client?.work(request.seq, "accept");
@@ -129,7 +146,7 @@ const undrafted = (chat: Chat): Message[] =>
 		(message) => !chat.drafts.some((draft) => draft.seq === message.seq),
 	);
 
-/** What waits on the person, in words: the band's row and the pane's first line. */
+/** What waits on the person, in words: the band's row and the minimised pane. */
 function waiting(chat: Chat): string[] {
 	const owed = undrafted(chat);
 	const counts = [
@@ -146,18 +163,69 @@ function waiting(chat: Chat): string[] {
 		.map(([n, one, many]) => count(n, one, many));
 }
 
+/**
+ * The fills of the topics' pills, with the ink that reads on each of them on
+ * a light and on a dark theme alike (4.7:1 at least): the eight categorical
+ * hues of the data-viz palette, in its dark steps.
+ */
+const FILLS = [
+	"#338ced",
+	"#e76624",
+	"#00a888",
+	"#d28e05",
+	"#e24d8b",
+	"#0aac23",
+	"#9887ef",
+	"#eb6263",
+];
+const INK = "#191919";
+/** How much of a topic's fill tints its card: the alpha of an eight-digit hex colour, 8%. */
+const WASH = "14";
+
+/** A topic as a card names it: `Space/topic`, in a colour of its own. */
+type Tag = { label: string; color: string };
+
+/**
+ * Names the tag of a topic. A topic takes the fill its id picks, or the next
+ * one free when an older topic has it: up to eight topics get eight colours,
+ * the same on every machine of the person. A topic the directory does not
+ * list keeps the fill its id picks.
+ */
+function tagger(directory: DirectoryResponse) {
+	const pick = (id: string): number =>
+		[...id].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) >>> 0, 0) %
+		FILLS.length;
+	const tag = (label: string, fill: number): Tag => ({
+		label,
+		color: FILLS[fill] ?? INK,
+	});
+	const topics = directory.spaces
+		.flatMap((space) =>
+			space.topics.map((topic) => ({
+				id: topic.id,
+				label: `${space.name}/${topic.name}`,
+			})),
+		)
+		.sort((a, b) => (a.id < b.id ? -1 : 1));
+	const taken = new Set<number>();
+	const tags = new Map<string, Tag>();
+	for (const { id, label } of topics) {
+		let fill = pick(id);
+		while (taken.has(fill) && taken.size < FILLS.length)
+			fill = (fill + 1) % FILLS.length;
+		taken.add(fill);
+		tags.set(id, tag(label, fill));
+	}
+	return (topic: { id: string; name: string }): Tag =>
+		tags.get(topic.id) ?? tag(topic.name, pick(topic.id));
+}
+
 /** The shapes the band and the pane are drawn with, on the surface that asks. */
 function shapes($: $, e: RenderInput<"Pane" | "AbovePrompt">) {
 	const { Box, Text, Button, Input, Select, Link, Progress } = $.ui.resolve(e);
+	const isTerminal = e.surface === "terminal";
 	const column = (gap: Space, children: RenderChildren[]) =>
 		Box({ flexDirection: "column", gap, children });
-	const title = (text: string, isQuiet = false) =>
-		Text({
-			size: "heading",
-			weight: "semibold",
-			dimColor: isQuiet,
-			children: [text],
-		});
 	const dim = (text: string, maxLines?: number) =>
 		Text({
 			dimColor: true,
@@ -165,6 +233,55 @@ function shapes($: $, e: RenderInput<"Pane" | "AbovePrompt">) {
 			...(maxLines ? { maxLines } : {}),
 			children: [text],
 		});
+	/** Controls and labels side by side, wrapping where the pane is narrow. */
+	const row = (...children: RenderChildren[]) =>
+		Box({
+			flexDirection: "row",
+			flexWrap: "wrap",
+			alignItems: "center",
+			columnGap: 2,
+			children,
+		});
+	/**
+	 * A short label in a colour: a state in an outline, or, filled, a topic. A
+	 * terminal has no small frame: it colours the words or the cells under them.
+	 */
+	const pill = (text: string, color: Color, isFilled = false) => {
+		const paint = isFilled ? { color: INK, backgroundColor: color } : { color };
+		if (isTerminal)
+			return Text({ ...paint, children: [isFilled ? ` ${text} ` : text] });
+		return Box({
+			borderStyle: "round",
+			borderColor: color,
+			...(isFilled ? { backgroundColor: color } : {}),
+			paddingX: 1,
+			paddingY: 0,
+			children: [
+				Text({
+					size: "caption",
+					weight: "medium",
+					color: paint.color,
+					children: [text],
+				}),
+			],
+		});
+	};
+	/**
+	 * What belongs together, in a frame of one colour, over a wash when one is
+	 * given. The terminal draws no frame: a field inside one, or inside a
+	 * padding, cuts there what is typed.
+	 */
+	const frame = (color: Color, children: RenderChildren[], wash?: Color) =>
+		isTerminal
+			? column("sm", children)
+			: Box({
+					flexDirection: "column",
+					gap: "sm",
+					borderStyle: "round",
+					borderColor: color,
+					...(wash ? { backgroundColor: wash } : {}),
+					children,
+				});
 	return {
 		Text,
 		Button,
@@ -173,53 +290,65 @@ function shapes($: $, e: RenderInput<"Pane" | "AbovePrompt">) {
 		Link,
 		Progress,
 		column,
-		title,
 		dim,
-		/** The pane's first line: its state, not its name. */
-		headline: (text: string) =>
-			Text({ size: "title", weight: "semibold", children: [text] }),
-		line: (text: string, color?: Color) =>
-			Text({ ...(color ? { color } : {}), children: [text] }),
-		/** Controls side by side, wrapping where the pane is narrow. */
-		row: (...children: RenderChildren[]) =>
+		row,
+		pill,
+		frame,
+		/**
+		 * The pane's tabs in a bar. The others are bare, dim names; the open one
+		 * is the surface's filled button, and on the terminal, which fills none,
+		 * its name inverted.
+		 */
+		tabs: (
+			all: {
+				key: string;
+				label: string;
+				isOpen: boolean;
+				onPress: () => unknown;
+			}[],
+		) =>
 			Box({
 				flexDirection: "row",
 				flexWrap: "wrap",
 				alignItems: "center",
-				columnGap: 2,
-				children,
+				columnGap: "sm",
+				children: all.map(({ key, label, isOpen, onPress }) =>
+					!isOpen
+						? Button({ key, label, plain: true, dimColor: true, onPress })
+						: isTerminal
+							? Button({
+									key,
+									plain: true,
+									onPress,
+									children: [Text({ inverse: true, children: [label] })],
+								})
+							: Button({ key, label, onPress }),
+				),
 			}),
-		/**
-		 * What waits for a press, or a failure, set apart: by a frame, and on the
-		 * terminal by a rule above and below, since a field in a frame or in a
-		 * padding cuts there what is typed into it.
-		 */
-		card: (color: Color, children: RenderChildren[]) => {
-			if (e.surface !== "terminal")
-				return Box({
-					flexDirection: "column",
-					gap: "sm",
-					borderStyle: "round",
-					borderColor: color,
-					children,
-				});
-			const rule = Text({
-				color,
-				children: ["─".repeat(e.props.bodyColumns)],
-			});
-			return column("sm", [rule, ...children, rule]);
-		},
-		/** One entry of a list: who and where in dim, then what. */
-		item: (byline: string, text: string) =>
-			Box({
-				flexDirection: "column",
-				children: [dim(byline), Text({ maxLines: 3, children: [text] })],
-			}),
-		/** A titled group, absent when it holds nothing. */
-		section: (name: string, rows: RenderChildren[], isQuiet = false) =>
-			rows.length > 0
-				? [column("sm", [title(name, isQuiet), column("md", rows)])]
-				: [],
+		/** The first line of a pane with no tabs: its state. */
+		headline: (text: string) =>
+			Text({ size: "title", weight: "semibold", children: [text] }),
+		line: (text: string, color?: Color) =>
+			Text({ ...(color ? { color } : {}), children: [text] }),
+		/** One thing of a tab: its topic's pill, what it is, its states, then what belongs to it. */
+		card: (
+			tag: Tag,
+			kind: string,
+			states: RenderChildren[],
+			children: RenderChildren[],
+		) =>
+			frame(
+				tag.color,
+				[
+					row(
+						pill(tag.label, tag.color, true),
+						kind !== "" && Text({ weight: "semibold", children: [kind] }),
+						...states,
+					),
+					...children,
+				],
+				`${tag.color}${WASH}`,
+			),
 	};
 }
 
@@ -241,7 +370,7 @@ export function band(
 			}),
 			Button({ key: "open", label, onPress }),
 		);
-	const open = () => openPane($, chat);
+	const open = () => openPane($, chat, "inbox");
 	if (chat.link)
 		return say(
 			`type the code ${chat.link.userCode} at ${chat.link.url}`,
@@ -265,37 +394,25 @@ const MODES: { value: Mode; label: string }[] = [
 	{ value: "off", label: "Off: takes no questions" },
 ];
 
-const where = (message: Message): string =>
-	`in ${message.topic.name} (#${message.seq})`;
+/** Who sent a message, and the number the agent knows it by. */
+const from = (message: Message): string =>
+	`From ${message.sender.name} (#${message.seq})`;
 
-/** Who asked the person what, in a few words. */
-const asked = (message: Message): string =>
-	isWork(message)
-		? `${message.sender.name} requested ${where(message)}`
-		: `${message.sender.name} asked ${message.kind === "answer_question" ? "back " : ""}${where(message)}`;
-
-/** What the person asked of whom. */
-function awaited(message: Message): string {
-	const what = isWork(message)
-		? " for work"
-		: message.kind === "answer_question"
-			? " back"
-			: "";
-	return `You asked ${message.addressee?.name ?? "?"}${what} ${where(message)}${message.work_state ? `, ${message.work_state}` : ""}`;
-}
+/** What a draft is, as its card names it. */
+const draftKind = (draft: Draft): string =>
+	draft.kind === "work_result"
+		? `Work result to review: ${draft.outcome ?? "completed"}`
+		: draft.kind === "answer_question"
+			? "Question back to review"
+			: "Reply to review";
 
 /** What Enter does in a draft's field. */
 const SAVE = "save";
 
-const draftTitle = (draft: Draft): string =>
-	draft.kind === "work_result"
-		? `Result for ${draft.to}: ${draft.outcome ?? "completed"}`
-		: `Reply to ${draft.to}${draft.kind === "answer_question" ? ", with a question back" : ""}`;
-
 /** The columns the terminal keeps beside a field in focus for what Enter does. */
 const hintColumns = (submitLabel: string): number => submitLabel.length + 4;
 
-/** Rows that show a draft whole where they can, wrapped by words: a reply is read before it leaves. */
+/** Rows that show a draft whole where they can, wrapped by words, and one more to write on. */
 function rowsFor(text: string, columns: number): number {
 	let rows = 0;
 	for (const line of text.split("\n")) {
@@ -309,11 +426,8 @@ function rowsFor(text: string, columns: number): number {
 			used += (used > 0 ? 1 : 0) + word.length;
 		}
 	}
-	return Math.min(12, Math.max(3, rows));
+	return Math.min(12, Math.max(3, rows + 1));
 }
-
-const held = (task: Task): string =>
-	`Task #${task.id} in ${task.topic.name}, yours until ${task.lease_until?.slice(11, 16) ?? "?"} UTC`;
 
 export async function pane(
 	$: $,
@@ -329,18 +443,18 @@ export async function pane(
 		Link,
 		Progress,
 		column,
-		title,
 		dim,
+		row,
+		pill,
+		frame,
+		tabs,
 		headline,
 		line,
-		row,
 		card,
-		item,
-		section,
 	} = shapes($, e);
-	const page = (...children: RenderChildren[]) => column("lg", children);
+	const page = (...children: RenderChildren[]) => column("md", children);
 	const notice = chat.problem
-		? [card("error", [line(chat.problem, "error")])]
+		? [frame("error", [line(chat.problem, "error")])]
 		: [];
 
 	if (chat.link) {
@@ -398,80 +512,134 @@ export async function pane(
 	}
 	const { client, directory } = chat;
 	const owed = undrafted(chat);
-	const needs = waiting(chat);
-	const glance = column("sm", [
-		headline(needs.length > 0 ? needs.join(", ") : "Nothing waits on you"),
-		directory.awaited.length > 0 &&
-			dim(
-				`You wait on ${count(directory.awaited.length, "reply", "replies")}.`,
-			),
-	]);
 	// The small seat of the desktop app shows the state and takes no press.
-	if (e.props.placement === "widget") return glance;
-
-	const reviews = chat.drafts.map((draft) => {
-		const question = directory.owed.find(
-			(message) => message.seq === draft.seq,
-		);
-		return card("permission", [
-			title(draftTitle(draft)),
-			dim(
-				question
-					? `${asked(question)}: ${question.text}`
-					: `To message #${draft.seq} in ${draft.topicName}`,
-				4,
-			),
-			dim(
-				draft.by === "person"
-					? "The draft, edited by you:"
-					: "Your agent's draft, yours to edit:",
-			),
-			Input({
-				key: `draft-${draft.seq}`,
-				placeholder: "Write the reply",
-				rows: rowsFor(draft.text, e.props.bodyColumns - hintColumns(SAVE)),
-				value: draft.text,
-				submitLabel: SAVE,
-				onInput: (text) =>
-					void typed.set(draft.seq, { over: draft.text, text }),
-				onSubmit: (text) =>
-					void press($, chat, async () => {
-						if (text === draft.text) return;
-						await $.store.set(draftKey(draft.seq), {
-							...draft,
-							text,
-							by: "person",
-						} satisfies Draft);
-					})(),
-			}),
-			row(
-				Button({
-					key: `send-${draft.seq}`,
-					label: "Send",
-					variant: "primary",
-					onPress: press($, chat, () => sendDraft($, chat, shown(draft))),
-				}),
-				Button({
-					key: `discard-${draft.seq}`,
-					label: "Discard",
-					onPress: press($, chat, () => discardDraft($, draft)),
-				}),
-			),
+	if (e.props.placement === "widget") {
+		const needs = waiting(chat);
+		return column("sm", [
+			headline(needs.length > 0 ? needs.join(", ") : "Nothing waits on you"),
+			directory.awaited.length > 0 &&
+				dim(
+					`You wait on ${count(directory.awaited.length, "reply", "replies")}.`,
+				),
 		]);
-	});
+	}
 
+	const tagOf = tagger(directory);
 	const bindings = new Map(
 		directory.spaces.flatMap((space) =>
 			space.topics.map((topic) => [topic.id, topic.my_binding] as const),
 		),
 	);
-	const requests = owed.filter(isWaitingWork).map((request) => {
-		const binding = bindings.get(request.topic.id);
-		return card("permission", [
-			title(`Work request from ${request.sender.name}`),
-			dim(`In ${request.topic.name} (#${request.seq})`),
-			line(request.text),
-			...(binding === chat.session
+	/** Where the person's answer in a topic comes from: this chat, another of theirs, or none. */
+	const answers = (topicId: string): "here" | "elsewhere" | "nowhere" => {
+		const binding = bindings.get(topicId);
+		return binding === chat.session
+			? "here"
+			: binding
+				? "elsewhere"
+				: "nowhere";
+	};
+	const messageCard = (
+		one: Message,
+		kind: string,
+		byline: string,
+		more: RenderChildren[] = [],
+		states: RenderChildren[] = [
+			one.work_state && pill(one.work_state, "inactive"),
+		],
+	) =>
+		card(tagOf(one.topic), kind, states, [
+			dim(byline),
+			Text({ maxLines: 8, children: [one.text] }),
+			...more,
+		]);
+
+	const reviews = chat.drafts.map((draft) => {
+		const question = directory.owed.find((one) => one.seq === draft.seq);
+		const head = [
+			dim(
+				question
+					? `To ${draft.to}, who asked (#${draft.seq}): ${question.text}`
+					: `To ${draft.to}, for message #${draft.seq}`,
+				4,
+			),
+		];
+		const tag = tagOf({ id: draft.topicId, name: draft.topicName });
+		const text = typed.get(draft.seq);
+		if (text !== undefined)
+			return card(
+				tag,
+				draftKind(draft),
+				[],
+				[
+					...head,
+					Input({
+						key: `draft-${draft.seq}`,
+						placeholder: "Write the reply",
+						rows: rowsFor(text, e.props.bodyColumns - hintColumns(SAVE)),
+						value: draft.text,
+						submitLabel: SAVE,
+						onInput: (now) => void typed.set(draft.seq, now),
+						onSubmit: (now) =>
+							void press($, chat, () => saveDraft($, draft, now))(),
+					}),
+					row(
+						Button({
+							key: `save-${draft.seq}`,
+							label: "Save",
+							variant: "primary",
+							onPress: press($, chat, () =>
+								saveDraft($, draft, typed.get(draft.seq) ?? draft.text),
+							),
+						}),
+						Button({
+							key: `cancel-${draft.seq}`,
+							label: "Cancel",
+							onPress: () => {
+								typed.delete(draft.seq);
+								redraw($);
+							},
+						}),
+					),
+				],
+			);
+		return card(
+			tag,
+			draftKind(draft),
+			[draft.by === "person" && pill("Edited by you", "inactive")],
+			[
+				...head,
+				line(draft.text),
+				row(
+					Button({
+						key: `send-${draft.seq}`,
+						label: "Send",
+						variant: "primary",
+						onPress: press($, chat, () => sendDraft($, chat, draft)),
+					}),
+					Button({
+						key: `edit-${draft.seq}`,
+						label: "Edit",
+						onPress: () => {
+							typed.set(draft.seq, draft.text);
+							redraw($);
+						},
+					}),
+					Button({
+						key: `discard-${draft.seq}`,
+						label: "Discard",
+						onPress: press($, chat, () => discardDraft($, draft)),
+					}),
+				),
+			],
+		);
+	});
+	const requests = owed.filter(isWaitingWork).map((request) =>
+		messageCard(
+			request,
+			"Work request",
+			from(request),
+			answers(request.topic.id) === "here"
 				? [
 						row(
 							Button({
@@ -494,30 +662,84 @@ export async function pane(
 					]
 				: [
 						dim(
-							binding
+							answers(request.topic.id) === "elsewhere"
 								? "Accept it in the chat you bound to this topic."
-								: "Bind a chat to this topic to accept it.",
+								: "No chat of yours answers in this topic. Bind one in Topics to accept it.",
 						),
-					]),
-		]);
-	});
+					],
+			[],
+		),
+	);
+	const questions = owed
+		.filter((one) => !isWork(one))
+		.map((question) =>
+			messageCard(
+				question,
+				question.kind === "answer_question" ? "Question back" : "Question",
+				from(question),
+				[
+					dim(
+						{
+							here: "No reply is drafted yet. Ask your agent to answer.",
+							elsewhere: "The chat you bound to this topic answers it.",
+							nowhere:
+								"No chat of yours answers in this topic. Bind one in Topics.",
+						}[answers(question.topic.id)],
+					),
+				],
+			),
+		);
+	const inbox = [...reviews, ...requests, ...questions];
+
+	const awaited = directory.awaited.map((one) =>
+		messageCard(
+			one,
+			isWork(one) ? "Work you asked for" : "Your question",
+			`To ${one.addressee?.name ?? "?"} (#${one.seq})`,
+		),
+	);
+
+	const tasks = [
+		...owed
+			.filter((one) => isWork(one) && !isWaitingWork(one))
+			.map((work) => messageCard(work, "Work you accepted", from(work))),
+		...directory.tasks.map((task) =>
+			card(
+				tagOf(task.topic),
+				`Task #${task.id}`,
+				[
+					pill(
+						`yours until ${task.lease_until?.slice(11, 16) ?? "?"} UTC`,
+						"inactive",
+					),
+				],
+				[line(task.title)],
+			),
+		),
+	];
 
 	const folder = await $.session.root();
-	const topics = directory.spaces.flatMap((space) =>
-		space.topics.map((topic) => {
-			const name = `${space.name}/${topic.name}`;
+	const topics = directory.spaces
+		.flatMap((space) => space.topics)
+		.map((topic) => {
+			const tag = tagOf(topic);
 			const mine = topic.members.find(
 				(member) => member.id === directory.me.id,
 			);
 			if (!mine)
 				return {
-					isHere: false,
-					row: dim(`${name}: you own the space and are not a member.`),
+					rank: 3,
+					card: card(
+						tag,
+						"",
+						[pill("Not a member", "inactive")],
+						[dim("You own the space and are not a member of this topic.")],
+					),
 				};
 			const others = topic.members
 				.filter((member) => member !== mine)
 				.map((member) => member.name);
-			const isHere = topic.my_binding === chat.session;
+			const place = answers(topic.id);
 			const mode = Select({
 				key: `mode-${topic.id}`,
 				value: mine.mode,
@@ -527,60 +749,62 @@ export async function pane(
 						client.setMine(topic.id, { mode: picked as Mode }),
 					)(),
 			});
-			const about = topic.description !== "" && dim(topic.description, 2);
 			return {
-				isHere,
-				row: isHere
-					? column("sm", [
-							Text({ weight: "medium", children: [`Answers in ${name}`] }),
-							about,
-							mine.mode === "off"
-								? dim(
-										"Switched off: questions to you in this topic are refused.",
-									)
-								: dim(exposure(others, folder)),
-							mine.mode === "automatic" &&
-								line("Replies are sent without your review.", "warning"),
-							row(
-								mode,
-								Button({
-									key: `unbind-${topic.id}`,
-									label: "Unbind",
-									onPress: press($, chat, () => client.unbind(topic.id)),
-								}),
-							),
-						])
-					: column("sm", [
-							Text({ weight: "medium", children: [name] }),
-							about,
+				rank: place === "here" ? 0 : place === "elsewhere" ? 1 : 2,
+				card: card(
+					tag,
+					"",
+					[
+						{
+							here: pill("This chat answers", "permission"),
+							elsewhere: pill("Another chat answers", "inactive"),
+							nowhere: pill("No chat answers", "inactive"),
+						}[place],
+						mine.mode === "automatic" && pill("Automatic", "warning"),
+						mine.mode === "off" && pill("Off", "inactive"),
+					],
+					[
+						topic.description !== "" && line(topic.description),
+						place !== "here" &&
+							others.length > 0 &&
+							dim(`With ${listed(others)}.`),
+						place === "here" &&
 							dim(
-								`${topic.my_binding ? "Another chat of yours answers." : "No chat of yours answers."}${others.length > 0 ? ` With ${listed(others)}.` : ""}`,
+								mine.mode === "off"
+									? "Switched off: questions to you in this topic are refused."
+									: exposure(others, folder),
 							),
-							row(
-								Button({
-									key: `bind-${topic.id}`,
-									label: "Bind this chat",
-									onPress: press($, chat, () => bindChat($, chat, topic.id)),
-								}),
-								mode,
-							),
-						]),
+						row(
+							place === "here"
+								? Button({
+										key: `unbind-${topic.id}`,
+										label: "Unbind",
+										onPress: press($, chat, () => client.unbind(topic.id)),
+									})
+								: Button({
+										key: `bind-${topic.id}`,
+										label: "Bind this chat",
+										onPress: press($, chat, () => bindChat($, chat, topic.id)),
+									}),
+							mode,
+						),
+					],
+				),
 			};
-		}),
-	);
-	const here = topics.filter((topic) => topic.isHere).map((topic) => topic.row);
-	const elsewhere = topics
-		.filter((topic) => !topic.isHere)
-		.map((topic) => topic.row);
+		})
+		.sort((a, b) => a.rank - b.rank)
+		.map((topic) => topic.card);
 
 	const devices = machines.get(chat);
 	const account = [
-		dim(`${directory.me.name} <${directory.me.email}> on ${serverUrl}`),
+		column("sm", [
+			Text({ weight: "semibold", children: [directory.me.name] }),
+			dim(`${directory.me.email} on ${serverUrl}`),
+		]),
 		row(
 			Button({
 				key: "machines",
 				label: "My machines",
-				dimColor: true,
 				onPress: press(
 					$,
 					chat,
@@ -590,7 +814,6 @@ export async function pane(
 			Button({
 				key: "unlink",
 				label: "Unlink this machine",
-				dimColor: true,
 				onPress: press($, chat, () => unlink($, chat)),
 			}),
 		),
@@ -603,7 +826,6 @@ export async function pane(
 					Button({
 						key: `revoke-${device.id}`,
 						label: "Revoke",
-						dimColor: true,
 						onPress: press($, chat, async () => {
 							await client.revoke(device.id);
 							machines.set(chat, (await client.me()).devices);
@@ -613,56 +835,55 @@ export async function pane(
 		),
 	];
 
-	const items = (messages: Message[], byline: (message: Message) => string) =>
-		messages.map((message) => item(byline(message), message.text));
-	const questions = items(
-		owed.filter((message) => !isWork(message)),
-		asked,
-	);
+	/** A tab's cards, or what it says when it holds none. */
+	const orSay = (cards: RenderChildren[], empty: string) =>
+		cards.length > 0 ? cards : [line(empty)];
+	// A count beside a name is of what is pending, not of what merely exists.
+	const all: {
+		id: Tab;
+		name: string;
+		count?: number;
+		cards: RenderChildren[];
+	}[] = [
+		{
+			id: "inbox",
+			name: "Inbox",
+			count: inbox.length,
+			cards: orSay(inbox, "Nothing waits on you."),
+		},
+		{
+			id: "waiting",
+			name: "Waiting",
+			count: awaited.length,
+			cards: orSay(awaited, "You wait on no one."),
+		},
+		{
+			id: "topics",
+			name: "Topics",
+			cards: orSay(
+				topics,
+				"No topic yet. Ask your agent to create a space and a topic.",
+			),
+		},
+		{
+			id: "tasks",
+			name: "Tasks",
+			count: tasks.length,
+			cards: orSay(tasks, "Your agent holds no task and no accepted work."),
+		},
+		{ id: "account", name: "Account", cards: account },
+	];
+	const open = (await $.state.get(TAB)).value ?? "inbox";
 	return page(
 		...notice,
-		glance,
-		...reviews,
-		...requests,
-		...section(
-			"Questions you owe",
-			questions.length > 0
-				? [
-						...questions,
-						dim("No reply is drafted yet. Ask your agent to answer."),
-					]
-				: [],
+		tabs(
+			all.map(({ id, name, count: n }) => ({
+				key: `tab-${id}`,
+				label: n ? `${name} ${n}` : name,
+				isOpen: id === open,
+				onPress: () => $.state.set(TAB, id),
+			})),
 		),
-		...section(
-			"Work you accepted",
-			items(
-				owed.filter((message) => isWork(message) && !isWaitingWork(message)),
-				(message) => `${asked(message)}, ${message.work_state}`,
-			),
-		),
-		...section("Waiting for replies", items(directory.awaited, awaited)),
-		...section(
-			"This chat",
-			here.length > 0
-				? here
-				: [
-						dim(
-							elsewhere.length > 0
-								? "Answers in no topic. Bind it to one below and your colleagues' agents can ask it."
-								: "Answers in no topic yet.",
-						),
-					],
-		),
-		...section(
-			here.length > 0 ? "Other topics" : "Topics",
-			topics.length > 0
-				? elsewhere
-				: [dim("None yet. Ask your agent to create a space and a topic.")],
-		),
-		...section(
-			"Tasks you hold",
-			directory.tasks.map((task) => item(held(task), task.title)),
-		),
-		...section("Account", [column("sm", account)], true),
+		...(all.find((one) => one.id === open)?.cards ?? []),
 	);
 }
