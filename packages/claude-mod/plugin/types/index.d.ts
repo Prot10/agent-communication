@@ -1,0 +1,11 @@
+declare module "claude-code" {
+	interface PluginState {
+		"agent-communication": {
+			/**
+			 * Set while the chat's turn answers a colleague: that turn, the
+			 * message it answers, and the subagents that already ran when it began.
+			 */
+			gate: { turnId: string; seq: number; agents: string[] } | null;
+		};
+	}
+}

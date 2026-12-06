@@ -7,6 +7,13 @@
 	"devDependencies": {
 		"@agentcomm/client-core": "0.1.0",
 		"@agentcomm/protocol": "0.1.0",
+		"@anthropic-ai/claude-code": "2.1.337",
 		"rolldown": "1.4.0"
+	},
+	"scripts": {
+		"build": "rolldown src/register.ts --file plugin/hooks/register.js --format esm",
+		"validate": "claude plugin validate plugin",
+		"pretest": "npm run build",
+		"test": "claude plugin test plugin"
 	}
 }

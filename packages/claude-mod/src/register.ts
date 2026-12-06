@@ -1,0 +1,108 @@
+// The mod's entry: every hook is registered here, directly, as
+// `claude plugin validate` asks.
+import { answeringSeq } from "@agentcomm/client-core";
+import type { On, PluginOptions } from "claude-code";
+import { type $, type Chat, chatOf, PANE } from "./chat.ts";
+import { closeGate, gateOf, openGate, READ_ONLY, refusal } from "./gate.ts";
+import { band, openPane, pane } from "./panel.ts";
+import { connect } from "./sync.ts";
+import { ANSWERING, fullName, PERMITTED, serve } from "./tools.ts";
+
+let serverUrl = "";
+
+/** The chat, with its loop running if the machine is linked: any event starts it again after a reload. */
+async function awake($: $, ended?: string): Promise<Chat> {
+	const chat = await chatOf($);
+	await connect($, chat, serverUrl, ended);
+	return chat;
+}
+
+export function register(on: On, options: PluginOptions) {
+	serverUrl = String(options.server_url ?? "");
+
+	on("session.start", async ($, e, next) => {
+		const started = await next(e);
+		for (const spec of [...ANSWERING, ...PERMITTED])
+			await $.tool.register(spec);
+		await $.command.register({
+			name: "agentcomm",
+			description: "Open the Agent Communication panel",
+			immediate: true,
+		});
+		void awake($);
+		return started;
+	});
+
+	// A clear starts a new chat: the old one's pending replies go to the bound
+	// chat. A resume or a branch leaves the chat it came from as it was.
+	on("session.load", async ($, e, next) => {
+		const before = await $.session.id();
+		const loaded = await next(e);
+		if (loaded.id !== undefined && loaded.id !== before) {
+			void awake(
+				$,
+				e.id === undefined && e.messages === undefined ? before : undefined,
+			);
+		}
+		return loaded;
+	});
+
+	// The gate closes before anything else in a turn that answers a colleague,
+	// and a hook that fails here closes it too.
+	on("turn.start", async ($, e, next) => {
+		if (e.agentId !== undefined) return next(e);
+		const seq = answeringSeq(e.text);
+		if (seq !== undefined) await closeGate($, e.turnId, seq);
+		else if ((await gateOf($)) !== null) await openGate($);
+		const chat = await awake($);
+		if (seq !== undefined) chat.loop?.delivered(seq);
+		return next(e);
+	}).catch(async ($, e, next) => {
+		if (e.agentId === undefined) await closeGate($, e.turnId, 0);
+		return next(e);
+	});
+
+	on("turn.complete", async ($, e, next) => {
+		const done = await next(e);
+		if (e.agentId !== undefined) return done;
+		if ((await gateOf($))?.turnId === e.turnId) await openGate($);
+		const chat = await chatOf($);
+		if (chat.answering?.hasStarted) chat.answering.end();
+		return done;
+	});
+
+	on("tool.check", async ($, e, next) => {
+		const gate = await gateOf($);
+		if (gate === null) return next(e);
+		const reason = await refusal($, gate, e);
+		return reason === undefined ? next(e) : { decision: "deny", reason };
+	}).catch((_$, e, next) =>
+		next.called ? next(e) : { decision: "deny", reason: READ_ONLY },
+	);
+
+	for (const spec of ANSWERING) {
+		on("tool.call", { tool: fullName(spec) }, async ($, e) =>
+			serve($, await awake($), spec.name, e),
+		);
+	}
+	for (const spec of PERMITTED) {
+		on("tool.run", { tool: fullName(spec) }, async ($, e) =>
+			serve($, await awake($), spec.name, e),
+		);
+	}
+
+	on("command.run", { command: "agentcomm" }, async ($) => {
+		await openPane($);
+		return {};
+	});
+
+	on(
+		"ui.render",
+		{ component: "AbovePrompt" },
+		async ($, e, next) => band($, e, await chatOf($), serverUrl) ?? next(e),
+	);
+
+	on("ui.render", { component: "Pane" }, async ($, e, next) =>
+		e.requestId === PANE ? pane($, e, await chatOf($), serverUrl) : next(e),
+	);
+}

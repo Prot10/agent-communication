@@ -1,0 +1,101 @@
+// What the mod holds for one chat: its connection to the server and what it
+// last read there. Kept by session id, since the app may run several chats
+// on one copy of this module.
+import type { Client, SyncLoop } from "@agentcomm/client-core";
+import type { DirectoryResponse, Mode, Topic } from "@agentcomm/protocol";
+import type { EngineInterface } from "claude-code";
+
+export type $ = EngineInterface;
+
+export const PLUGIN = "agent-communication";
+export const tool = (name: string): string => `mcp__${PLUGIN}__${name}`;
+/** The tools a frame tells the agent to call. */
+export const TOOLS = { ask: tool("ask"), reply: tool("reply") };
+export const PANE = PLUGIN;
+
+/** A reply written while its topic is in review mode, kept in `$.store` until the person sends or discards it. */
+export type Draft = {
+	seq: number;
+	userId: string;
+	topicId: string;
+	topicName: string;
+	to: string;
+	kind: "final_answer" | "answer_question" | "work_result";
+	outcome?: "completed" | "failed";
+	text: string;
+	/** Who wrote the text as it stands: the person, once they edited it. */
+	by: "agent" | "person";
+	session: string;
+};
+export const draftKey = (seq: number): string => `draft:${seq}`;
+
+export type Chat = {
+	session: string;
+	client?: Client;
+	directory?: DirectoryResponse;
+	drafts: Draft[];
+	loop?: SyncLoop;
+	/** Turn items handed to the queue, so one the server repeats is not delivered twice. */
+	handled: Set<number>;
+	/** Deliveries, one at a time. */
+	queue: Promise<void>;
+	/** A question was submitted: whether its turn has started, and what ends the wait for that turn. */
+	answering?: { hasStarted: boolean; end: () => void };
+	/** A linking under way: what the person types, and where. */
+	link?: { userCode: string; url: string };
+	/** The last failure, shown in the panel until something works again. */
+	problem?: string;
+};
+
+const chats = new Map<string, Chat>();
+
+export async function chatOf($: $): Promise<Chat> {
+	const session = await $.session.id();
+	let chat = chats.get(session);
+	if (!chat) {
+		chat = {
+			session,
+			drafts: [],
+			handled: new Set(),
+			queue: Promise.resolve(),
+		};
+		chats.set(session, chat);
+	}
+	return chat;
+}
+
+export const redraw = ($: $): void => void $.ui.invalidate("ui.render");
+
+/** Reads the directory and this person's drafts again, and draws the panel. */
+export async function refresh($: $, chat: Chat): Promise<void> {
+	if (!chat.client) return redraw($);
+	const directory = await chat.client.directory();
+	const drafts: Draft[] = [];
+	for (const key of await $.store.keys()) {
+		if (!key.startsWith("draft:")) continue;
+		const draft = (await $.store.get(key)) as Draft | undefined;
+		if (draft?.userId === directory.me.id) drafts.push(draft);
+	}
+	chat.directory = directory;
+	chat.drafts = drafts;
+	chat.problem = undefined;
+	redraw($);
+}
+
+/** Notes a failure for the panel; the sentence is the server's when it refused. */
+export function failed($: $, chat: Chat, error: unknown): void {
+	chat.problem = error instanceof Error ? error.message : String(error);
+	redraw($);
+}
+
+export const allTopics = (directory: DirectoryResponse): Topic[] =>
+	directory.spaces.flatMap((space) => space.topics);
+
+/** How this person's chat answers in a topic; review when the directory does not say. */
+export function modeIn(chat: Chat, topicId: string): Mode {
+	const me = chat.directory?.me.id;
+	const topic =
+		chat.directory &&
+		allTopics(chat.directory).find((one) => one.id === topicId);
+	return topic?.members.find((member) => member.id === me)?.mode ?? "review";
+}

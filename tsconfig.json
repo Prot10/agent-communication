@@ -11,7 +11,16 @@
 		"verbatimModuleSyntax": true,
 		"strict": true,
 		"noUncheckedIndexedAccess": true,
-		"types": ["node"]
+		"types": ["node"],
+		// The declarations of the mod API are Anthropic's: scripts/fetch-mod-types.sh.
+		"skipLibCheck": true
 	},
-	"include": ["packages/*/src", "packages/*/test", "test"]
+	"include": [
+		"packages/*/src",
+		"packages/*/test",
+		"packages/claude-mod/plugin/types",
+		"packages/claude-mod/plugin/tests",
+		"test",
+		".tools/claude-code-types"
+	]
 }
