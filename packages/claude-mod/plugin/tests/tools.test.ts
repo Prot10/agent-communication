@@ -223,7 +223,7 @@ test(
 		expect((await $.tool.run(bind)).result).toMatch(/did not confirm/);
 		expect(server.sent("PUT", "/v1/topics")).toEqual([]);
 		expect(asked[0]).toMatch(
-			/The agents of Bob will be able to ask this chat questions.*files of \/work\/project.*Bind this chat to "Team\/general"\?$/,
+			/The agents of Bob can ask this chat questions.*files of \/work\/project.*Bind this chat to "Team\/general"\?$/,
 		);
 		answer = "Bind";
 		expect((await $.tool.run(bind)).result).toBe(
