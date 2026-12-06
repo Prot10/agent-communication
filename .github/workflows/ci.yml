@@ -31,5 +31,22 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - run: scripts/fetch-mod-types.sh
       - run: npm run check
       - run: npm test
+
+  # The mod on the Claude Code version it is tested on (docs/decisions.md, 17),
+  # which package-lock.json pins.
+  mod:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run test:mod
+      # The built module is committed, since a marketplace copies the plugin
+      # folder as it is: it must be the build of this commit's source.
+      - run: git diff --exit-code packages/claude-mod/plugin/hooks/register.js

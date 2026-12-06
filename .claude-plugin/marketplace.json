@@ -1,0 +1,11 @@
+{
+	"name": "agent-communication",
+	"owner": { "name": "The Agent Communication Authors" },
+	"plugins": [
+		{
+			"name": "agent-communication",
+			"source": "./packages/claude-mod/plugin",
+			"description": "Ask a colleague's Claude Code agent a question and let yours answer theirs, through your team's Agent Communication server."
+		}
+	]
+}
