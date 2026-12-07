@@ -1,6 +1,6 @@
 # Deployment
 
-State on 6 Dec 2026. `compose.yaml` and the image were run on a Mac with Docker Engine 28.3.2 ([testing](testing.md)); no team has deployed it yet, and nothing was run behind a proxy.
+State on 7 Dec 2026. `compose.yaml` and the image were run on a Mac with Docker Engine 28.3.2 ([testing](testing.md)), and for a first team on a Linux host with rootless podman 5.8.2 and podman-compose 1.5.0, reached through SSH tunnels ([below](#without-an-open-port)). Nothing was run behind a proxy.
 
 ## What a team runs
 
@@ -33,16 +33,50 @@ Other settings and their defaults: `packages/server/src/config.ts`. A setting na
 - **Upgrade**: set `AGENTCOMM_VERSION`, `docker compose pull && docker compose up -d --wait`. Migrations run at start and only go forward: back up first.
 - **Backup**: `docker compose exec postgres pg_dump -U agentcomm agentcomm > backup.sql`. Not tried.
 - **Several copies of the server** on one database work: each is woken by PostgreSQL `LISTEN/NOTIFY` (server tests). Not tried behind a load balancer.
+- **A mail relay that needs no login**: `SMTP_URL=smtp://relay.example.org:25` and an empty `secrets/smtp_password`. The server uses STARTTLS when the relay offers it.
+
+### Without an open port
+
+When the host has no port people can reach but everyone can log in to it by SSH, the server listens on the host's loopback and each person forwards the same port from their own machine. The tunnel encrypts the traffic, so no proxy is needed. In `.env`, with a port free on the host and on everyone's machine:
+
+```bash
+PUBLIC_URL=http://127.0.0.1:8780
+BIND=127.0.0.1:8780
+TRUST_PROXY=false
+```
+
+Each person keeps a tunnel open while they use it: `ssh -N -L 8780:127.0.0.1:8780 host`, or `LocalForward 8780 127.0.0.1:8780` in that host's block of `~/.ssh/config`.
+
+### Rootless podman
+
+What a host with rootless podman 5.8.2, podman-compose 1.5.0 and SELinux enforcing needed (7 Dec 2026):
+
+- **Build the image there** until the first release: `podman-compose build server`. Podman warns that the image's `HEALTHCHECK` is dropped in the OCI format; the server still answers `/healthz`.
+- **Pull PostgreSQL by its full name first**, `podman pull docker.io/library/postgres:19`. Without it, `podman-compose up -d` sat for 5 minutes and started nothing on a host with `short-name-mode = "enforcing"`; the cause was not confirmed.
+- **Let the containers read the secret files**: the `secrets/` folder readable by all (`chmod 755`), and a file next to `compose.yaml`, here `compose.host.yaml`:
+
+  ```yaml
+  services:
+    server:
+      security_opt: ["label=disable"]
+    postgres:
+      security_opt: ["label=disable"]
+  ```
+
+  Without it PostgreSQL stopped with `/run/secrets/postgres_password: Permission denied`. Start with `podman-compose -f compose.yaml -f compose.host.yaml up -d`.
+- **Start again after a reboot**: `loginctl enable-linger` and `systemctl --user enable --now podman-restart.service`, which restarts the containers whose policy is `unless-stopped`. A reboot was not tried.
 
 ## What each person does
 
-In Claude Code 2.1.333 or later:
+In Claude Code 2.1.333 or later, in a terminal:
 
-```
-/plugin install agent-communication --marketplace Prot10/agent-communication
+```bash
+claude plugin marketplace add Prot10/agent-communication
+claude plugin install agent-communication@agent-communication
+echo '{"server_url":"https://agents.example.org"}' | claude plugin configure agent-communication@agent-communication --values-stdin
 ```
 
-The install asks for the server's address. Then `/agentcomm` opens the panel and Link shows a code: the person opens the page, types the code and their email address, then the code they receive by email. The first person is one of `ADMIN_EMAILS`; they ask their agent to create a space and a topic and to invite the others. The line is the one `claude plugin validate` gives for this repository. Installing from the marketplace was not tried (the repository is not pushed); the mod was loaded with `--plugin-dir`.
+These three lines were run with Claude Code 2.1.337 in an empty configuration (7 Dec 2026): the plugin came from GitHub as version 0.1.0. Then `/agentcomm` opens the panel and Link shows a code: the person opens the page, types the code and their email address, then the code they receive by email. The first person is one of `ADMIN_EMAILS`; they ask their agent to create a space and a topic and to invite the others.
 
 ## Releasing the server
 
