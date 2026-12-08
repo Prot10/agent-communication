@@ -13,7 +13,7 @@ import {
 	world,
 } from "./fixtures/world.ts";
 
-const PLUGIN = "agent-communication";
+const PLUGIN = "agentnet";
 const SITE = { bodyColumns: 80, scroll: { offset: 0, bodyRows: 24 }, view: {} };
 const BAND = {
 	plugin: PLUGIN,

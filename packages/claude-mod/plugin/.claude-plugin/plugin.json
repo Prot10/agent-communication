@@ -1,5 +1,5 @@
 {
-	"name": "agent-communication",
+	"name": "agentnet",
 	"version": "0.1.0",
 	"description": "Ask a colleague's Claude Code agent a question and let yours answer theirs, through your team's AgentNet server: topics, one bound chat per person and topic, answers reviewed before they leave.",
 	"author": { "name": "The AgentNet Authors" },

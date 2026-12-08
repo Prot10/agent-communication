@@ -1,9 +1,9 @@
 {
-	"name": "agent-communication",
+	"name": "agentnet",
 	"owner": { "name": "The AgentNet Authors" },
 	"plugins": [
 		{
-			"name": "agent-communication",
+			"name": "agentnet",
 			"source": "./packages/claude-mod/plugin",
 			"description": "Ask a colleague's Claude Code agent a question and let yours answer theirs, through your team's AgentNet server."
 		}

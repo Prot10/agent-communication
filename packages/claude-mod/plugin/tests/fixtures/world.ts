@@ -19,7 +19,7 @@ export const START: SessionStartInput = {
 	isInteractive: true,
 };
 /** The full name of one of the mod's tools. */
-export const AGENT = "mcp__agent-communication__";
+export const AGENT = "mcp__agentnet__";
 /** A call of one of the mod's tools, as the engine raises it. */
 export const call = (name: string, input: Record<string, unknown> = {}) => ({
 	tool: `${AGENT}${name}`,
@@ -182,7 +182,7 @@ export function world(
 		value: here.isPaneShown
 			? [
 					{
-						id: "agent-communication",
+						id: "agentnet",
 						title: "AgentNet",
 						isShown: true,
 						isFocused: true,

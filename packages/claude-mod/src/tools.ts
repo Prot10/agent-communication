@@ -41,7 +41,7 @@ export const text = (value: unknown): string =>
 class Unable extends Error {}
 
 const NOT_LINKED =
-	"This machine is not linked to the AgentNet server. Your user links it in the panel: /agentcomm.";
+	"This machine is not linked to the AgentNet server. Your user links it in the panel: /agentnet.";
 
 async function directoryOf($: $, chat: Chat) {
 	if (!chat.client) throw new Unable(NOT_LINKED);

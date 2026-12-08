@@ -4,10 +4,10 @@
 import type { PluginState } from "claude-code";
 import { type $, tool } from "./chat.ts";
 
-export type Gate = NonNullable<PluginState["agent-communication"]["gate"]>;
+export type Gate = NonNullable<PluginState["agentnet"]["gate"]>;
 
 /** Where the host keeps the gate, so a reload of this module does not open it. */
-const GATE = { plugin: "agent-communication", key: "gate" } as const;
+const GATE = { plugin: "agentnet", key: "gate" } as const;
 
 const ANSWERING_TOOLS = new Set([
 	tool("reply"),
