@@ -80,6 +80,7 @@ No source decides these; each is the smallest thing that worked. Andrea has not 
 | Linking requests from one client address | 60 an hour (`LINK_REQUESTS_PER_HOUR`) | As above |
 | Who creates a topic | Any member of the space | Owners only |
 | A new person's name | A field on the sign-in page; the part of the address before `@` when left empty | Asked by the mod |
+| An HTTPS proxy in the repository | `compose.proxy.yaml`, added 8 Dec 2026: Caddy 2 with a certificate and a key from files. The server itself still speaks only HTTP | The docs alone, each team writing its own proxy |
 | Context after a long absence | Pages of 100 messages | Everything at once |
 | Wait after a failed sync call | From 1 s to 60 s, doubling, with full jitter ([AWS](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/)); the two figures are ours | |
 | A work request | Never starts a turn: the mod shows it in the panel after the server says "read the directory again" | |
