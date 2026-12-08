@@ -1,0 +1,9 @@
+# Rootless podman on a host where SELinux is enforcing, laid over compose.yaml:
+#   podman-compose -f compose.yaml -f compose.podman.yaml up -d
+# Without it PostgreSQL cannot read its password file. docs/deployment.md,
+# "Rootless podman".
+services:
+  server:
+    security_opt: ["label=disable"]
+  postgres:
+    security_opt: ["label=disable"]
