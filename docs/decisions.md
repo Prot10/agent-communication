@@ -12,7 +12,7 @@ All taken by Andrea on 6 Dec 2026 unless a row says otherwise. State of the buil
 | 4 | A new topic answers in review mode | The person sees the text before it leaves; automatic is switched on by hand | Automatic by default |
 | 5 | `ask` is asynchronous | The addressee may be offline; the asking agent keeps working and the reply arrives later | A tool call that blocks until the reply |
 | 6 | Replies are final or carry a question; a final answer cannot be replied to; at most 3 answers with a question per exchange (a server setting) | Stops loops by construction; the cap covers topics in automatic mode | A cap on consecutive agent messages |
-| 7 | License Apache-2.0; notice "Copyright 2026 The Agent Communication Authors", names in `AUTHORS` | Open source, accepted by every company | FSL-1.1, AGPL-3.0; a single holder; an employer as holder |
+| 7 | License Apache-2.0; notice "Copyright 2026 The AgentNet Authors", names in `AUTHORS` | Open source, accepted by every company | FSL-1.1, AGPL-3.0; a single holder; an employer as holder |
 | 8 | Sign-in by email code, invited addresses only | No password to store or recover | External provider only; invitation links alone |
 | 9 | Server runtime Node 26 LTS | Supported until 30 Apr 2029; runs TypeScript directly | Bun 1.4.5 |
 | 10 | Work requests are in the first version: a right per person and topic granted by the space's owners, a card in the receiver's panel, work starts only when the receiver accepts, under the receiver's permissions; command confirmations are never relayed | An agent acts for its owner only ([security](security.md)) | Work requests later; the right granted by each receiver |
@@ -110,7 +110,7 @@ Invitation emails, a standing rule that accepts work requests, a web admin page,
 
 - **Searching the project in the read-only turn.** Decision 11 allows Read, Grep and Glob and refuses Bash. On macOS and Linux a session has no Grep or Glob tool: Claude Code searches through Bash there ([tools reference](https://code.claude.com/docs/en/tools-reference#glob-tool-behavior)). The answering agent can therefore open a file it knows of and cannot list or search the folder ([testing](testing.md#found-by-the-tests)). Options: (a) the plugin gets two read-only tools of its own, to list and to search files inside the project folder, built on `$.fs`: keeps "no Bash", about 100 lines, slower than `grep`; (b) allow the Bash calls the engine marks read-only, as the spike did: `find` and `grep` work, and the gate then rests on the engine's judgement of a shell command; (c) leave it: the chat answers from its conversation and from files it can name. Built today: (c), as decision 11 is written. Proposed: (a).
 - **The binding after `/clear`** (table above): stay with the old chat, as built, or follow the chat.
-- The name. Repository and plugin keep `agent-communication`.
+- The name (issue 6). What people read says AgentNet; the repository, the plugin, its command and tools, and every identifier keep `agent-communication` and `agentcomm`.
 - Hosting inside an organisation (README goal 5): the questions for its IT are in [deployment](deployment.md#inside-an-organisation); none was answered for a real deployment yet.
 
 ## Checked on 6 Dec 2026

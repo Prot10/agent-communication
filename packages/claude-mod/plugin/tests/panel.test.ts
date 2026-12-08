@@ -411,9 +411,7 @@ test(
 		await server.clock.settle();
 
 		const band = await $.ui.mount(BAND);
-		expect(
-			await shows(band, /^Agent Communication · 2 replies to review$/),
-		).toBe(true);
+		expect(await shows(band, /^AgentNet · 2 replies to review$/)).toBe(true);
 		const pane = await $.ui.mount(PANE);
 		expect(await tabs(pane)).toContain("Inbox 2");
 		expect(
@@ -468,9 +466,7 @@ test(
 		expect(
 			await shows(pane, "No reply is drafted yet. Ask your agent to answer."),
 		).toBe(true);
-		expect(await shows(band, /^Agent Communication · 1 question owed$/)).toBe(
-			true,
-		);
+		expect(await shows(band, /^AgentNet · 1 question owed$/)).toBe(true);
 	},
 );
 
@@ -514,7 +510,7 @@ test(
 		);
 		expect(submitted.length).toBe(1);
 		expect(submitted[0]).toMatch(
-			/^Agent Communication message #20 · work request from Bob's agent/,
+			/^AgentNet message #20 · work request from Bob's agent/,
 		);
 
 		// Bound to another chat of this person, or to none: shown, not started from here.
@@ -664,9 +660,9 @@ test(
 
 		const band = await $.ui.mount(BAND);
 		const pane = await $.ui.mount(PANE);
-		expect(
-			await shows(band, /^Agent Communication · this machine is not linked$/),
-		).toBe(true);
+		expect(await shows(band, /^AgentNet · this machine is not linked$/)).toBe(
+			true,
+		);
 		expect(await shows(pane, "Not linked yet")).toBe(true);
 		expect(await tabs(pane)).toEqual([]);
 
@@ -678,9 +674,7 @@ test(
 		expect(
 			await shows(
 				band,
-				new RegExp(
-					`^Agent Communication · type the code BCDF-GHJK at ${SERVER}/link$`,
-				),
+				new RegExp(`^AgentNet · type the code BCDF-GHJK at ${SERVER}/link$`),
 			),
 		).toBe(true);
 		expect((await texts(pane, "size", "title")).map((t) => t.text)).toEqual([
@@ -735,9 +729,9 @@ test(
 		const pane = await $.ui.mount(PANE);
 		expect(await shows(pane, "Cannot reach the server")).toBe(true);
 		expect((await said(pane, DOWN.body.message))?.props.color).toBe("error");
-		expect(
-			await shows(band, /^Agent Communication · The server is restarting\.$/),
-		).toBe(true);
+		expect(await shows(band, /^AgentNet · The server is restarting\.$/)).toBe(
+			true,
+		);
 
 		// The person tries again while it is still down, then when it is back.
 		await pane.press({ key: "retry" });

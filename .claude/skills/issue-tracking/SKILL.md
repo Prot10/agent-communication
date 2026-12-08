@@ -1,6 +1,6 @@
 ---
 name: issue-tracking
-description: Track work on Agent Communication with GitHub issues - find or open the issue, check nobody else is on it, set its status, branch, commit in semantic blocks, open a pull request that passes CI, merge by rebase, leave a handoff. Use before starting any change in this repository, when asked to "take an issue", plan or split work, open a PR, record a decision, or say what is left.
+description: Track work on AgentNet with GitHub issues - find or open the issue, check nobody else is on it, set its status, branch, commit in semantic blocks, open a pull request that passes CI, merge by rebase, leave a handoff. Use before starting any change in this repository, when asked to "take an issue", plan or split work, open a PR, record a decision, or say what is left.
 ---
 
 # Issue tracking

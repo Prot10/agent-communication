@@ -15,7 +15,7 @@ await hub.listen(sql);
 const app = createApp({ sql, config, mailer: createMailer(config), hub });
 const server = serve({ fetch: app.fetch, port: config.PORT }, ({ port }) => {
 	console.log(
-		`Agent Communication listening on port ${port}, public address ${config.PUBLIC_URL}`,
+		`AgentNet listening on port ${port}, public address ${config.PUBLIC_URL}`,
 	);
 });
 

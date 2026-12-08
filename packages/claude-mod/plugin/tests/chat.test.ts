@@ -131,10 +131,7 @@ test(
 			)?.props.maxLines,
 		).toBe(3);
 		expect(
-			await shows(
-				band,
-				/^Agent Communication · 1 reply to review · 1 work request$/,
-			),
+			await shows(band, /^AgentNet · 1 reply to review · 1 work request$/),
 		).toBe(true);
 		expect(await buttons(band)).toEqual([
 			"send-12",
@@ -182,9 +179,7 @@ test(
 		server.directory = directory({ binding: "chat-2", owed: [WORK] });
 		server.sync({ cursor: 21, turn: [], context: [], refresh: true });
 		await server.clock.settle();
-		expect(await shows(band, /^Agent Communication · 1 work request$/)).toBe(
-			true,
-		);
+		expect(await shows(band, /^AgentNet · 1 work request$/)).toBe(true);
 		expect(await buttons(band)).toEqual(["open"]);
 	},
 );
@@ -354,7 +349,7 @@ test(
 		expect(server.toasts).toEqual([]);
 
 		await $.ui.mount(hint);
-		expect(tails.at(-1)).toBe("Agent Communication: waiting on Bob and Carla");
+		expect(tails.at(-1)).toBe("AgentNet: waiting on Bob and Carla");
 
 		// A colleague's answer: the terminal does not say it is in front, so the system tells it too.
 		server.directory = directory({ owed: [message({ seq: 12 })] });

@@ -17,7 +17,7 @@ export const tool = (name: string): string => `mcp__${PLUGIN}__${name}`;
 /** The tools a frame tells the agent to call. */
 export const TOOLS = { ask: tool("ask"), reply: tool("reply") };
 export const PANE = PLUGIN;
-export const TITLE = "Agent Communication";
+export const TITLE = "AgentNet";
 
 /** A reply written while its topic is in review mode, kept in `$.store` until the person sends or discards it. */
 export type Draft = {

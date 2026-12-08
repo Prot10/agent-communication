@@ -183,7 +183,7 @@ export function world(
 			? [
 					{
 						id: "agent-communication",
-						title: "Agent Communication",
+						title: "AgentNet",
 						isShown: true,
 						isFocused: true,
 						isPlaced: true,

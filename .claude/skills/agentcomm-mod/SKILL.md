@@ -1,9 +1,9 @@
 ---
 name: agentcomm-mod
-description: Change the Claude Code plugin of Agent Communication (packages/claude-mod) - its files, how a message reaches a chat, the read-only gate, tools, panel, and the rules `claude plugin validate` and `claude plugin test` impose. Use when adding or changing a tool, a hook, the gate, a frame or the panel, when the validator refuses the bundle, or when a mod test fails to load.
+description: Change the Claude Code plugin of AgentNet (packages/claude-mod) - its files, how a message reaches a chat, the read-only gate, tools, panel, and the rules `claude plugin validate` and `claude plugin test` impose. Use when adding or changing a tool, a hook, the gate, a frame or the panel, when the validator refuses the bundle, or when a mod test fails to load.
 ---
 
-# The mod of Agent Communication
+# The mod of AgentNet
 
 `packages/claude-mod/src/` is bundled by Rolldown into `plugin/hooks/register.js`, which is committed. The mod requires Claude Code 2.1.333 and is tested on 2.1.337 (`docs/decisions.md`, 17). The API's declarations are in `.tools/claude-code-types/claude-code.d.ts` after `scripts/fetch-mod-types.sh`: read them before using a call; do not trust memory of another version.
 
@@ -116,7 +116,7 @@ Andrea: what the main chat shows besides the pane must be clear and actionable, 
 | Transcript, `ToolUse` of `reply` | The draft's card while the draft exists, then one dim line: sent, or discarded | Send, Edit, Discard |
 | Transcript, `ToolResult` of both | An empty Box: the card says what the result says | |
 | Toast (`$.ui.toast`) and `$.ui.notify` | `announce` in `chat.ts`: an answer or a result arrived, a work request this chat answers, a draft waits. The notification is skipped when `$.state.get({ plugin: "engine", key: "focus" })` says `focused` | A toast is text only |
-| Hint line (`PromptHint`, `tail`) | "Agent Communication: waiting on Bea and Luca" | None; the terminal alone draws a `tail` |
+| Hint line (`PromptHint`, `tail`) | "AgentNet: waiting on Bea and Luca" | None; the terminal alone draws a `tail` |
 
 What the declarations of 2.1.337 give outside the pane, with their lines in `.tools/claude-code-types/claude-code.d.ts`:
 

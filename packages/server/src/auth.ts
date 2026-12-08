@@ -110,7 +110,7 @@ function page(
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title} · Agent Communication</title>
+<title>${title} · AgentNet</title>
 <style>
 body { font: 16px/1.5 system-ui, sans-serif; max-width: 26rem; margin: 4rem auto; padding: 0 1rem; }
 label { display: block; margin-top: 1rem; }
@@ -278,7 +278,7 @@ export function linkRoutes(app: Hono<Env>, server: Server): void {
 				void mailer
 					.send({
 						to: email,
-						subject: `${code} is your Agent Communication sign-in code`,
+						subject: `${code} is your AgentNet sign-in code`,
 						text: `Your sign-in code is ${code}. It is valid for ${LIMITS.codeMinutes} minutes.\n\nIt links the machine "${grant.device_name}" to your account on ${config.PUBLIC_URL}. If you did not ask for it, ignore this message.\n`,
 					})
 					.catch((error) => console.error("mail not sent:", error));

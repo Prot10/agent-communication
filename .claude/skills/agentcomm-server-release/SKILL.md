@@ -1,6 +1,6 @@
 ---
 name: agentcomm-server-release
-description: Release the server of Agent Communication - the checks before a version tag, the tag that publishes the container image to GHCR, the migration rules that keep an upgrade safe, and what to verify after. Use when asked to release, tag, publish or upgrade the server, or when changing the Dockerfile, compose.yaml or a migration.
+description: Release the server of AgentNet - the checks before a version tag, the tag that publishes the container image to GHCR, the migration rules that keep an upgrade safe, and what to verify after. Use when asked to release, tag, publish or upgrade the server, or when changing the Dockerfile, compose.yaml or a migration.
 ---
 
 # Releasing the server

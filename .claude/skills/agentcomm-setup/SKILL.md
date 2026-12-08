@@ -1,9 +1,9 @@
 ---
 name: agentcomm-setup
-description: Set up a checkout of Agent Communication to work on it - Node 26, dependencies, the mod API's type declarations, PostgreSQL and Mailpit, running the server and the mod from the checkout. Use when starting work in this repository on a new machine, when `npm run check` cannot find `claude-code`, or when the tests cannot reach PostgreSQL or Mailpit.
+description: Set up a checkout of AgentNet to work on it - Node 26, dependencies, the mod API's type declarations, PostgreSQL and Mailpit, running the server and the mod from the checkout. Use when starting work in this repository on a new machine, when `npm run check` cannot find `claude-code`, or when the tests cannot reach PostgreSQL or Mailpit.
 ---
 
-# Set up Agent Communication for development
+# Set up AgentNet for development
 
 Full reference: `docs/development.md`. Decisions and their reasons: `docs/decisions.md`.
 

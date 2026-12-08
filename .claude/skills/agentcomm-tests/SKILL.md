@@ -1,9 +1,9 @@
 ---
 name: agentcomm-tests
-description: Run and write the tests of Agent Communication at each level - server tests on PostgreSQL 19 and 18, the mod under `claude plugin test`, the container, two headless Claude Code sessions end to end - and read their failures. Use before committing, when a test fails, when adding a route, a tool or a rule, or when asked what is covered and what was never tried.
+description: Run and write the tests of AgentNet at each level - server tests on PostgreSQL 19 and 18, the mod under `claude plugin test`, the container, two headless Claude Code sessions end to end - and read their failures. Use before committing, when a test fails, when adding a route, a tool or a rule, or when asked what is covered and what was never tried.
 ---
 
-# Tests of Agent Communication
+# Tests of AgentNet
 
 What each level covers, the last results and what was never tried: `docs/testing.md`. Keep that page true: change it in the commit that changes a result.
 
