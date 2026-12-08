@@ -1,4 +1,4 @@
 {
-	"description": "Agent Communication: sync with the team's server, delivery into the chat, the read-only turn that answers a colleague, the tools and the panel",
+	"description": "AgentNet: sync with the team's server, delivery into the chat, the read-only turn that answers a colleague, the tools and the panel",
 	"modules": ["./register.js"]
 }

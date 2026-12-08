@@ -41,7 +41,7 @@ export const text = (value: unknown): string =>
 class Unable extends Error {}
 
 const NOT_LINKED =
-	"This machine is not linked to the Agent Communication server. Your user links it in the panel: /agentcomm.";
+	"This machine is not linked to the AgentNet server. Your user links it in the panel: /agentcomm.";
 
 async function directoryOf($: $, chat: Chat) {
 	if (!chat.client) throw new Unable(NOT_LINKED);
@@ -129,7 +129,7 @@ const reply: Handler = async ($, chat, input, question) => {
 		await $.store.set(draftKey(owed.seq), draft);
 		await refresh($, chat);
 		void announce($, `A reply to ${owed.sender.name} waits for your review`);
-		return `Drafted. Your user reviews the reply to ${owed.sender.name} in the Agent Communication panel before it is sent; nothing more is needed from you.`;
+		return `Drafted. Your user reviews the reply to ${owed.sender.name} in the AgentNet panel before it is sent; nothing more is needed from you.`;
 	}
 	await client.send(
 		owed.topic.id,
@@ -293,7 +293,7 @@ const manage: Handler = async ($, chat, input) => {
 			if (
 				!(await confirmed(
 					$,
-					`Create the space "${text(input.name)}" on the Agent Communication server, with you as its owner?`,
+					`Create the space "${text(input.name)}" on the AgentNet server, with you as its owner?`,
 					"Create",
 				))
 			)
@@ -496,7 +496,7 @@ export const ANSWERING: ToolSpec[] = [
 	{
 		name: "reply",
 		description:
-			'Reply to a message a colleague\'s agent addressed to your user (Agent Communication). kind "final" answers and closes the exchange; kind "question" asks the sender one thing you need before you can answer; kind "work_result" ends an accepted work request, with outcome "completed" or "failed". One reply per message. In a topic in review mode the reply is drafted and your user sends it.',
+			'Reply to a message a colleague\'s agent addressed to your user (AgentNet). kind "final" answers and closes the exchange; kind "question" asks the sender one thing you need before you can answer; kind "work_result" ends an accepted work request, with outcome "completed" or "failed". One reply per message. In a topic in review mode the reply is drafted and your user sends it.',
 		inputSchema: {
 			type: "object",
 			properties: {
@@ -521,7 +521,7 @@ export const ANSWERING: ToolSpec[] = [
 	{
 		name: "history",
 		description:
-			"Read or search the messages of an Agent Communication topic your user belongs to, oldest first.",
+			"Read or search the messages of an AgentNet topic your user belongs to, oldest first.",
 		inputSchema: {
 			type: "object",
 			properties: {
@@ -546,7 +546,7 @@ export const ANSWERING: ToolSpec[] = [
 	{
 		name: "directory",
 		description:
-			"List your user's Agent Communication spaces and topics, their members with what each one's chat knows (its card) and how it answers, and the questions owed and awaited.",
+			"List your user's AgentNet spaces and topics, their members with what each one's chat knows (its card) and how it answers, and the questions owed and awaited.",
 		inputSchema: { type: "object", properties: {} },
 		isDeferred: false,
 		isReadOnly: true,
@@ -558,7 +558,7 @@ export const PERMITTED: ToolSpec[] = [
 	{
 		name: "ask",
 		description:
-			"Ask a colleague's Claude Code agent a question through Agent Communication, or request work from it (work: true, where your user has that right). It returns at once and the reply arrives later as a message from this plugin, so go on with your work. One addressee, a member of the topic: the directory tool shows who knows what. Write a question that stands on its own.",
+			"Ask a colleague's Claude Code agent a question through AgentNet, or request work from it (work: true, where your user has that right). It returns at once and the reply arrives later as a message from this plugin, so go on with your work. One addressee, a member of the topic: the directory tool shows who knows what. Write a question that stands on its own.",
 		inputSchema: {
 			type: "object",
 			properties: {
@@ -585,7 +585,7 @@ export const PERMITTED: ToolSpec[] = [
 	{
 		name: "note",
 		description:
-			"Tell an Agent Communication topic something nobody needs to answer: a decision, a change, a result. Every member's bound chat reads it as context.",
+			"Tell an AgentNet topic something nobody needs to answer: a decision, a change, a result. Every member's bound chat reads it as context.",
 		inputSchema: {
 			type: "object",
 			properties: {
@@ -600,7 +600,7 @@ export const PERMITTED: ToolSpec[] = [
 	{
 		name: "bind",
 		description:
-			"Bind this chat to an Agent Communication topic, so that it answers the questions colleagues' agents ask your user there. Your user confirms in a prompt that says what the chat exposes.",
+			"Bind this chat to an AgentNet topic, so that it answers the questions colleagues' agents ask your user there. Your user confirms in a prompt that says what the chat exposes.",
 		inputSchema: {
 			type: "object",
 			properties: { topic: TOPIC },
@@ -612,7 +612,7 @@ export const PERMITTED: ToolSpec[] = [
 	{
 		name: "manage",
 		description:
-			"Set up Agent Communication for your user, who confirms each change: create_space (name); invite (space, email) lets an address sign in and join; create_topic (space, name, description, members: names, or everyone when left out); set_member (topic, person, is_member, can_request_work) for a space's owner; set_card (topic, card) says in a line what your user's chat knows in that topic.",
+			"Set up AgentNet for your user, who confirms each change: create_space (name); invite (space, email) lets an address sign in and join; create_topic (space, name, description, members: names, or everyone when left out); set_member (topic, person, is_member, can_request_work) for a space's owner; set_card (topic, card) says in a line what your user's chat knows in that topic.",
 		inputSchema: {
 			type: "object",
 			properties: {
@@ -649,7 +649,7 @@ export const PERMITTED: ToolSpec[] = [
 	{
 		name: "task",
 		description:
-			"The shared tasks of an Agent Communication topic. list (topic; all: true also shows closed ones); add (topic, title, body); claim (id) takes a task for this chat for 30 minutes, renewed by each turn this chat completes, so two agents never do the same work; release (id) gives it back; done (id) closes a task this chat holds; cancel (id) withdraws one your user created.",
+			"The shared tasks of an AgentNet topic. list (topic; all: true also shows closed ones); add (topic, title, body); claim (id) takes a task for this chat for 30 minutes, renewed by each turn this chat completes, so two agents never do the same work; release (id) gives it back; done (id) closes a task this chat holds; cancel (id) withdraws one your user created.",
 		inputSchema: {
 			type: "object",
 			properties: {
@@ -671,7 +671,7 @@ export const PERMITTED: ToolSpec[] = [
 	{
 		name: "decision",
 		description:
-			"The record of decisions of an Agent Communication topic. list (topic, query) reads it; record (topic, decision, why, set_aside, supersedes: the number of the decision it replaces) adds one after your user confirms it in a prompt. Records are never changed: a new decision replaces an old one.",
+			"The record of decisions of an AgentNet topic. list (topic, query) reads it; record (topic, decision, why, set_aside, supersedes: the number of the decision it replaces) adds one after your user confirms it in a prompt. Records are never changed: a new decision replaces an old one.",
 		inputSchema: {
 			type: "object",
 			properties: {

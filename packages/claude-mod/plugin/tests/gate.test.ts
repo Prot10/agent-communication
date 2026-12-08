@@ -10,7 +10,7 @@ import {
 } from "./fixtures/world.ts";
 
 // How a question reaches the model: Claude Code's frame around the mod's.
-const QUESTION = `The agent-communication plugin sent a message:\nAgent Communication message #12 · question from Bob's agent · topic "general"\n\n${message({}).text}`;
+const QUESTION = `The agent-communication plugin sent a message:\nAgentNet message #12 · question from Bob's agent · topic "general"\n\n${message({}).text}`;
 
 // Links followed, one file of the project is a link out of it.
 const LINKS: Record<string, string> = {

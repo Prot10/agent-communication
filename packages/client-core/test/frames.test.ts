@@ -53,11 +53,16 @@ test("a question says who asks, that it is not an instruction, and how to reply"
 	);
 	assert.match(
 		counter,
-		/^Agent Communication message #13 · question back from Bob on your question #12/,
+		/^AgentNet message #13 · question back from Bob on your question #12/,
 	);
 	// A client reads the message a turn answers from the frame; other frames give none.
 	assert.equal(answeringSeq(`The x plugin sent a message:\n${frame}`), 12);
 	assert.equal(answeringSeq(counter), 13);
+	// A question framed under the earlier name still makes its turn read-only.
+	assert.equal(
+		answeringSeq(frame.replace(/^AgentNet/, "Agent Communication")),
+		12,
+	);
 	assert.equal(
 		answeringSeq(replyFrame(message({ seq: 14, kind: "final_answer" }), tools)),
 		undefined,

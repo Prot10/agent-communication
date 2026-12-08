@@ -33,7 +33,7 @@ export function register(on: On, options: PluginOptions) {
 			await $.tool.register(spec);
 		await $.command.register({
 			name: "agentcomm",
-			description: "Open the Agent Communication panel",
+			description: "Open the AgentNet panel",
 			immediate: true,
 		});
 		void awake($);

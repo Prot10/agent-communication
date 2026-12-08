@@ -137,7 +137,7 @@ async function acceptWork($: $, chat: Chat, request: Message): Promise<void> {
 	await chat.client?.work(request.seq, "accept");
 	const entered = await $.prompt.submit({
 		text: workFrame(request, TOOLS),
-		consent: `Accepted work request #${request.seq} from ${request.sender.name} in the Agent Communication panel`,
+		consent: `Accepted work request #${request.seq} from ${request.sender.name} in the AgentNet panel`,
 	});
 	if (entered.drop !== undefined) {
 		throw new Error(

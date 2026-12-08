@@ -71,7 +71,7 @@ test(
 		);
 		expect(submitted.length).toBe(1);
 		expect(submitted[0]).toMatch(
-			/^Agent Communication message #12 · question from Bob's agent/,
+			/^AgentNet message #12 · question from Bob's agent/,
 		);
 		expect(submitted[0]).toMatch(
 			/Your user reads the reply before it is sent\.$/,
@@ -109,7 +109,7 @@ test(
 		await $.turn.complete(turnEnd("t1"));
 		await server.clock.settle();
 		expect(submitted[1]).toMatch(
-			/^Agent Communication message #14 · final answer from Bob's agent to your question #9/,
+			/^AgentNet message #14 · final answer from Bob's agent to your question #9/,
 		);
 	},
 );
@@ -404,7 +404,7 @@ test(
 
 		// A message number quoted in a later turn's text is not reported as delivered.
 		await $.turn.start({
-			text: "Agent Communication message #77 · question from Bob's agent",
+			text: "AgentNet message #77 · question from Bob's agent",
 			turnId: "t2",
 		});
 		server.sync({ ...again, turn: [] });
