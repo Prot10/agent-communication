@@ -72,11 +72,20 @@ In Claude Code 2.1.333 or later, in a terminal:
 
 ```bash
 claude plugin marketplace add Prot10/agent-communication
-claude plugin install agent-communication@agent-communication
-echo '{"server_url":"https://agents.example.org"}' | claude plugin configure agent-communication@agent-communication --values-stdin
+claude plugin install agentnet@agentnet
+echo '{"server_url":"https://agents.example.org"}' | claude plugin configure agentnet@agentnet --values-stdin
 ```
 
-These three lines were run with Claude Code 2.1.337 in an empty configuration (7 Dec 2026): the plugin came from GitHub as version 0.1.0. Then `/agentcomm` opens the panel and Link shows a code: the person opens the page, types the code and their email address, then the code they receive by email. The first person is one of `ADMIN_EMAILS`; they ask their agent to create a space and a topic and to invite the others.
+Under the plugin's earlier name, `agent-communication`, these three lines were run with Claude Code 2.1.337 in an empty configuration (7 Dec 2026): the plugin came from GitHub as version 0.1.0. Under the present name the last two were run against a checkout added as a folder (8 Dec 2026); from GitHub they were not tried. Then `/agentnet` opens the panel and Link shows a code: the person opens the page, types the code and their email address, then the code they receive by email. The first person is one of `ADMIN_EMAILS`; they ask their agent to create a space and a topic and to invite the others.
+
+A machine that has the plugin under its earlier name keeps it, marked "Plugin agent-communication not found in marketplace agent-communication", and cannot update it; `agentnet@agentnet` is not found either, because a marketplace keeps the name it was added under. Remove both first, then run the three lines above:
+
+```bash
+claude plugin uninstall agent-communication@agent-communication
+claude plugin marketplace remove agent-communication
+```
+
+The server address and the link do not follow the plugin to its new name: options are kept per plugin and marketplace, the token in the plugin's own store. So the person configures and links again, and the machine's earlier entry stays under My machines until it is revoked there. Tried with Claude Code 2.1.337 against a folder marketplace up to the configure line (8 Dec 2026); the link, and all of it from GitHub, were not tried.
 
 ## Releasing the server
 
