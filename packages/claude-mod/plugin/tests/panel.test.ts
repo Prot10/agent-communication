@@ -15,7 +15,7 @@ import {
 	world,
 } from "./fixtures/world.ts";
 
-const PLUGIN = "agent-communication";
+const PLUGIN = "agentnet";
 const SITE = { bodyColumns: 80, scroll: { offset: 0, bodyRows: 24 }, view: {} };
 const PANE = {
 	plugin: PLUGIN,
@@ -42,9 +42,9 @@ const DOWN = {
 	body: { error: "unavailable", message: "The server is restarting." },
 };
 
-/** `/agentcomm`, as the person types it: it opens the panel, which reads the server again. */
+/** `/agentnet`, as the person types it: it opens the panel, which reads the server again. */
 const REOPEN = {
-	command: "agentcomm",
+	command: "agentnet",
 	args: "",
 	origin: { kind: "composer" },
 	presentation: { isFullscreen: false, columns: 80 },

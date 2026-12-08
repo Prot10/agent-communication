@@ -189,7 +189,7 @@ function startSync(deps) {
 	};
 }
 // src/chat.ts
-const PLUGIN = "agent-communication";
+const PLUGIN = "agentnet";
 const tool = (name) => `mcp__${PLUGIN}__${name}`;
 /** The tools a frame tells the agent to call. */
 const TOOLS = {
@@ -264,7 +264,7 @@ function modeIn(chat, topicId) {
 // src/gate.ts
 /** Where the host keeps the gate, so a reload of this module does not open it. */
 const GATE = {
-	plugin: "agent-communication",
+	plugin: "agentnet",
 	key: "gate"
 };
 const ANSWERING_TOOLS = /* @__PURE__ */ new Set([
@@ -607,7 +607,7 @@ const UNKNOWN_QUESTION = "This turn cannot tell which question it answers, so th
 const text = (value) => typeof value === "string" ? value : "";
 /** What a tool answers when something is in the way: a sentence for the agent. */
 var Unable = class extends Error {};
-const NOT_LINKED = "This machine is not linked to the AgentNet server. Your user links it in the panel: /agentcomm.";
+const NOT_LINKED = "This machine is not linked to the AgentNet server. Your user links it in the panel: /agentnet.";
 async function directoryOf($, chat) {
 	if (!chat.client) throw new Unable(NOT_LINKED);
 	await refresh($, chat);
@@ -1128,7 +1128,7 @@ const fullName = (spec) => `mcp__${PLUGIN}__${spec.name}`;
 // src/panel.ts
 /** Where the host keeps the tab the pane shows: a press writes it, and the pane that read it is drawn again. */
 const TAB = {
-	plugin: "agent-communication",
+	plugin: "agentnet",
 	key: "tab"
 };
 /** Opens the pane, on a tab when one is named, and reads the server again: it shows what holds now, not what the last sync left. */
@@ -1358,7 +1358,7 @@ async function band($, e, chat, serverUrl) {
 		onPress
 	}));
 	const open = () => openPane($, chat, "inbox");
-	if ((await $.ui.panes()).some((one) => one.id === "agent-communication" && one.isShown)) return void 0;
+	if ((await $.ui.panes()).some((one) => one.id === "agentnet" && one.isShown)) return void 0;
 	if (chat.link) return say(`type the code ${chat.link.userCode} at ${chat.link.url}`, "Open panel", open);
 	if (!chat.client) return say("this machine is not linked", "Link", press($, chat, () => link($, chat, serverUrl)));
 	const draft = chat.drafts[0];
@@ -1660,7 +1660,7 @@ function register(on, options) {
 		const started = await next(e);
 		for (const spec of [...ANSWERING, ...PERMITTED]) await $.tool.register(spec);
 		await $.command.register({
-			name: "agentcomm",
+			name: "agentnet",
 			description: "Open the AgentNet panel",
 			immediate: true
 		});
@@ -1727,7 +1727,7 @@ function register(on, options) {
 		return gate !== null && question === void 0 ? { deny: UNKNOWN_QUESTION } : serve($, chat, spec.name, e, question);
 	});
 	for (const spec of PERMITTED) on("tool.run", { tool: fullName(spec) }, async ($, e) => serve($, await awake($), spec.name, e));
-	on("command.run", { command: "agentcomm" }, async ($) => {
+	on("command.run", { command: "agentnet" }, async ($) => {
 		await openPane($, await awake($));
 		return {};
 	});
@@ -1742,7 +1742,7 @@ function register(on, options) {
 			}
 		} : e);
 	});
-	on("ui.render", { component: "Pane" }, async ($, e, next) => e.requestId === "agent-communication" ? pane($, e, await chatOf($), serverUrl) : next(e));
+	on("ui.render", { component: "Pane" }, async ($, e, next) => e.requestId === "agentnet" ? pane($, e, await chatOf($), serverUrl) : next(e));
 	on("ui.render", { component: "ToolUse" }, async ($, e, next) => toolRow($, e, await chatOf($)) ?? next(e));
 	on("ui.render", { component: "ToolResult" }, async ($, e, next) => resultRow($, e, await chatOf($)) ?? next(e));
 }

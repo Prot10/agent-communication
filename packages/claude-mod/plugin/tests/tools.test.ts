@@ -258,7 +258,7 @@ test(
 		const server = world(on, {});
 		session(on);
 		expect((await $.tool.call(call("directory"))).deny).toMatch(
-			/not linked.*\/agentcomm/,
+			/not linked.*\/agentnet/,
 		);
 		expect(server.calls).toEqual([]);
 	},

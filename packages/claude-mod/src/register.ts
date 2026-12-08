@@ -32,7 +32,7 @@ export function register(on: On, options: PluginOptions) {
 		for (const spec of [...ANSWERING, ...PERMITTED])
 			await $.tool.register(spec);
 		await $.command.register({
-			name: "agentcomm",
+			name: "agentnet",
 			description: "Open the AgentNet panel",
 			immediate: true,
 		});
@@ -129,7 +129,7 @@ export function register(on: On, options: PluginOptions) {
 		);
 	}
 
-	on("command.run", { command: "agentcomm" }, async ($) => {
+	on("command.run", { command: "agentnet" }, async ($) => {
 		await openPane($, await awake($));
 		return {};
 	});

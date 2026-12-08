@@ -12,7 +12,7 @@ import type { EngineInterface } from "claude-code";
 
 export type $ = EngineInterface;
 
-export const PLUGIN = "agent-communication";
+export const PLUGIN = "agentnet";
 export const tool = (name: string): string => `mcp__${PLUGIN}__${name}`;
 /** The tools a frame tells the agent to call. */
 export const TOOLS = { ask: tool("ask"), reply: tool("reply") };

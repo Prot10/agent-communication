@@ -60,20 +60,22 @@ Sign-in codes arrive in Mailpit, <http://127.0.0.1:8025>. Every setting is in `p
 ```bash
 npm run build -w @agentcomm/claude-mod
 claude --plugin-dir packages/claude-mod/plugin \
-  --settings '{"pluginConfigs":{"agent-communication":{"options":{"server_url":"http://127.0.0.1:8080"}}}}'
+  --settings '{"pluginConfigs":{"agentnet":{"options":{"server_url":"http://127.0.0.1:8080"}}}}'
 ```
+
+Under the plugin's present name, `agentnet`, the `--settings` line above was not run again; the three lines below were, in an empty configuration (8 Dec 2026).
 
 In the desktop app, or in any chat opened in this folder, install the checkout as a local marketplace once:
 
 ```bash
 node_modules/.bin/claude plugin marketplace add "$PWD" --scope local
-node_modules/.bin/claude plugin install agent-communication@agent-communication --scope local
-echo '{"server_url":"http://127.0.0.1:8080"}' | node_modules/.bin/claude plugin configure agent-communication@agent-communication --values-stdin
+node_modules/.bin/claude plugin install agentnet@agentnet --scope local
+echo '{"server_url":"http://127.0.0.1:8080"}' | node_modules/.bin/claude plugin configure agentnet@agentnet --values-stdin
 ```
 
 The plugin is then read from `packages/claude-mod/plugin`. A chat loads it when it starts: after a new build, type `/reload-plugins` in an open chat, or it keeps the old panel.
 
-`/agentcomm` opens the panel; its Link button signs the machine in. A headless session cannot link in a browser: give it a token in `AGENTCOMM_TOKEN` (the end-to-end test gets one from the API, `test/stack.ts`).
+`/agentnet` opens the panel; its Link button signs the machine in. A headless session cannot link in a browser: give it a token in `AGENTCOMM_TOKEN` (the end-to-end test gets one from the API, `test/stack.ts`).
 
 ## Rules of the mod
 

@@ -35,9 +35,9 @@ import {
 } from "./sync.ts";
 import { bindChat, exposure, listed, sendable } from "./tools.ts";
 
-type Tab = PluginState["agent-communication"]["tab"];
+type Tab = PluginState["agentnet"]["tab"];
 /** Where the host keeps the tab the pane shows: a press writes it, and the pane that read it is drawn again. */
-const TAB = { plugin: "agent-communication", key: "tab" } as const;
+const TAB = { plugin: "agentnet", key: "tab" } as const;
 
 /** Opens the pane, on a tab when one is named, and reads the server again: it shows what holds now, not what the last sync left. */
 export async function openPane($: $, chat: Chat, tab?: Tab): Promise<void> {
