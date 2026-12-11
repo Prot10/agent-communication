@@ -1,0 +1,20 @@
+# An HTTPS proxy in front of the server, for a team that has none of its own:
+# Caddy, serving a certificate and a key you give it. Laid over compose.yaml:
+#   docker compose -f compose.yaml -f compose.proxy.yaml up -d --wait
+# `.env` names the certificate, the key and the port (see `.env.example`).
+# docs/deployment.md has the steps.
+services:
+  proxy:
+    image: docker.io/library/caddy:2
+    restart: unless-stopped
+    depends_on: [server]
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL in .env}
+    # Where SELinux is enforcing, lets the container read the certificate and
+    # the key in the place the host keeps them. No effect elsewhere.
+    security_opt: ["label=disable"]
+    ports: ["${PROXY_PORT:-443}:${PROXY_PORT:-443}"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${TLS_CERT:?set TLS_CERT in .env}:/tls/fullchain.pem:ro
+      - ${TLS_KEY:?set TLS_KEY in .env}:/tls/key.pem:ro

@@ -23,7 +23,7 @@ docker compose -f compose.dev.yaml --profile pg18 up -d --wait   # also PostgreS
 | `packages/client-core` | API client, sync loop, the text frames a message arrives in. No dependency, no Claude Code. |
 | `packages/claude-mod` | `src/` (the mod), `plugin/` (what is installed: manifest, built `hooks/register.js`, `tests/`) |
 | `test/` | Tests of the whole: the container, two sessions end to end |
-| `compose.yaml`, `.env.example` | What a team runs. `compose.dev.yaml`: what development and tests run. |
+| `compose.yaml`, `.env.example` | What a team runs. `compose.proxy.yaml` with `Caddyfile`, and `compose.podman.yaml`: laid over it where a team needs them ([deployment](deployment.md)). `compose.dev.yaml`: what development and tests run. |
 | `.claude-plugin/marketplace.json` | Makes the repository a plugin marketplace |
 | `spike/` | The throwaway mods of the first checks, kept as their record |
 

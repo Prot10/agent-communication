@@ -1,0 +1,11 @@
+# The proxy of compose.proxy.yaml: HTTPS at the address of PUBLIC_URL, with the
+# certificate and the key mounted at /tls, forwarded to the server.
+{
+	admin off
+	auto_https disable_redirects
+}
+
+{$PUBLIC_URL} {
+	tls /tls/fullchain.pem /tls/key.pem
+	reverse_proxy server:8080
+}
