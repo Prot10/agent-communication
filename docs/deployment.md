@@ -1,6 +1,6 @@
 # Deployment
 
-State on 8 Dec 2026. `compose.yaml` and the image were run on a Mac with Docker Engine 28.3.2 ([testing](testing.md)), and on two Linux hosts with rootless podman 5.8.2 and podman-compose 1.5.0: for a first team, reached through SSH tunnels ([below](#without-an-open-port)), and behind [the example proxy](#the-example-proxy) with a certificate of an organisation's own authority. No team has worked through a proxy yet.
+State on 11 Dec 2026. `compose.yaml` and the image were run on a Mac with Docker Engine 28.3.2 ([testing](testing.md)), and on two Linux hosts with rootless podman 5.8.2 and podman-compose 1.5.0: for a first team, reached through SSH tunnels ([below](#without-an-open-port)), and behind [the example proxy](#the-example-proxy) with a certificate of an organisation's own authority. That team [moved](#backup-restore-and-a-move-to-another-host) from the first host to the second on 8 Dec 2026, and two of its three people have worked through the proxy since.
 
 ## What a team runs
 
@@ -34,7 +34,7 @@ Other settings and their defaults: `packages/server/src/config.ts`. A setting na
 - **Upgrade**: set `AGENTCOMM_VERSION`, `docker compose pull && docker compose up -d --wait`. Migrations run at start and only go forward: back up first.
 - **Backup, restore, a move to another host**: [below](#backup-restore-and-a-move-to-another-host).
 - **Several copies of the server** on one database work: each is woken by PostgreSQL `LISTEN/NOTIFY` (server tests). Not tried behind a load balancer.
-- **A mail relay that needs no login**: `SMTP_URL=smtp://relay.example.org:25` and an empty `secrets/smtp_password`. The server uses STARTTLS when the relay offers it. On 8 Dec 2026 a sign-in code was asked for through such a relay and the server logged no error; whether the mail arrived was not checked.
+- **A mail relay that needs no login**: `SMTP_URL=smtp://relay.example.org:25` and an empty `secrets/smtp_password`. The server uses STARTTLS when the relay offers it. On 8 Dec 2026 a sign-in code was asked for through such a relay and the mail arrived in the person's mailbox.
 
 ### The example proxy
 
@@ -50,12 +50,12 @@ PROXY_PORT=8443
 
 `TLS_CERT` is the server's certificate followed by the authority's intermediate certificates; `PROXY_PORT` is the port of `PUBLIC_URL`, 443 when unset. Start with `docker compose -f compose.yaml -f compose.proxy.yaml up -d --wait`.
 
-Tried on 8 Dec 2026 on a Linux host (amd64) with rootless podman, Caddy 2.11.9 and PostgreSQL 19.0, on port 8443, from another machine of the same network: `/healthz`, a request with a machine's token, and a `/v1/sync` held for 25 s passed through the proxy. Not tried: with Docker, on port 443, the mod against it, a team at work through it. No test covers it.
+Tried on 8 Dec 2026 on a Linux host (amd64) with rootless podman, Caddy 2.11.9 and PostgreSQL 19.0, on port 8443, from another machine of the same network: `/healthz`, a request with a machine's token, and a `/v1/sync` held for 25 s passed through the proxy. Since 9 Dec 2026 the mods of two people of a first team, on macOS, send and receive their messages through it. Not tried: with Docker, on port 443. No test covers it.
 
 - **The account that runs the containers must read the key.** Tried with the key left to root and one entry for that account on the file: `setfacl -m u:ACCOUNT:r KEY`.
 - **A port under 1024** is not one a rootless container can take as it is ([podman, rootless](https://github.com/containers/podman/blob/main/rootless.md)). Not tried.
 - **The host's firewall** must let the port in: `curl` answered on the host while other machines were refused, until a rule opened the port.
-- **A certificate of the organisation's own authority** is trusted only by machines that trust that authority's root. Claude Code trusts the operating system's certificate store besides the set it ships, and `NODE_EXTRA_CA_CERTS` names one more root for it alone ([network configuration](https://code.claude.com/docs/en/network-config#ca-certificate-store)). Tried on macOS: `curl` refused the certificate until the root was in the login keychain (`security add-trusted-cert -r trustRoot -p ssl -k ~/Library/Keychains/login.keychain-db ROOT.pem`); after that the Claude Code 2.1.335 of the desktop app got the server's answer from the address (`claude mcp list`, with the address added as a server). Not tried: Claude Code before the root was added, `NODE_EXTRA_CA_CERTS` with Claude Code, Windows, Linux.
+- **A certificate of the organisation's own authority** is trusted only by machines that trust that authority's root. Claude Code trusts the operating system's certificate store besides the set it ships, and `NODE_EXTRA_CA_CERTS` names one more root for it alone ([network configuration](https://code.claude.com/docs/en/network-config#ca-certificate-store)). Tried on macOS: `curl` refused the certificate until the root was in the login keychain (`security add-trusted-cert -r trustRoot -p ssl -k ~/Library/Keychains/login.keychain-db ROOT.pem`); after that the Claude Code 2.1.335 of the desktop app got the server's answer from the address (`claude mcp list`, with the address added as a server). A session that was already open when the root was added kept refusing the certificate (the mod's requests failed with `UNABLE_TO_GET_ISSUER_CERT_LOCALLY`), while sessions started after it worked, and so did that session once the app was restarted: add the root, then restart Claude Code. Not tried: `NODE_EXTRA_CA_CERTS` with Claude Code, Windows, Linux.
 
 ### Without an open port
 
@@ -94,9 +94,9 @@ docker compose exec -T postgres psql -U agentcomm -d agentcomm -q -v ON_ERROR_ST
 docker compose start server
 ```
 
-Tried on 8 Dec 2026 with `podman-compose` in place of `docker compose` and PostgreSQL 19.0, on a database that held one person and one linked machine: both came back, and the server took the machine's token again. Not tried: with Docker, with a team's data, from one PostgreSQL major to another.
+Tried on 8 Dec 2026 with `podman-compose` in place of `docker compose` and PostgreSQL 19.0, on a database that held one person and one linked machine: both came back, and the server took the machine's token again. The same day a first team's data (three people, two topics, 25 messages) was dumped on one host and loaded on another this way. Not tried: with Docker, from one PostgreSQL major to another.
 
-A move to another host is a backup there, a restore here, then the new address in each person's plugin: the `claude plugin configure` line [below](#what-each-person-does). The dump carries the linked machines and the mod keeps its token apart from the address (`packages/claude-mod/src/sync.ts`), so nobody should have to link again. Not tried.
+A move to another host is a backup there, a restore here, then the new address in each person's plugin: the `claude plugin configure` line [below](#what-each-person-does). The dump carries the linked machines and the mod keeps its token apart from the address (`packages/claude-mod/src/sync.ts`), so nobody has to link again. A first team moved this way on 8 Dec 2026: the two people who have set the new address since kept their token and linked nothing again; the third has not set it yet. Tell everyone to stop writing before the dump: what reaches the old server after it is not carried over.
 
 ## What each person does
 
