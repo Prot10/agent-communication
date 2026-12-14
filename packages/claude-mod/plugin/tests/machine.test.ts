@@ -5,10 +5,10 @@ import { type Engine, expect, test } from "claude-code/testing";
 import { OPTIONS, SERVER, START, world } from "./fixtures/world.ts";
 
 const PANE = {
-	plugin: "agent-communication",
+	plugin: "agentlane",
 	surface: "terminal",
 	component: "Pane",
-	requestId: "agent-communication",
+	requestId: "agentlane",
 	props: {
 		title: "",
 		isFocused: true,
@@ -64,7 +64,7 @@ async function linkedName(
 				},
 			};
 		if (path === "/v1/device/token")
-			return { status: 200, body: { token: "agc_new" } };
+			return { status: 200, body: { token: "agl_new" } };
 		return undefined;
 	};
 	await $.session.start(START);

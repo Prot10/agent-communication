@@ -11,7 +11,7 @@ import type {
 	Space,
 	Topic,
 	TopicMember,
-} from "@agentcomm/protocol";
+} from "@agentlane/protocol";
 import type { RenderChildren, RenderElement, RenderInput } from "claude-code";
 import {
 	type $,

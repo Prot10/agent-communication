@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { SyncRequest, SyncResponse } from "@agentcomm/protocol";
+import type { SyncRequest, SyncResponse } from "@agentlane/protocol";
 import { Refused, retryDelay, type SyncDeps, startSync } from "../src/index.ts";
 
 const answer = (cursor: number): SyncResponse => ({

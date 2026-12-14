@@ -5,7 +5,7 @@ import type {
 	DirectoryResponse,
 	Message,
 	Task,
-} from "@agentcomm/protocol";
+} from "@agentlane/protocol";
 import { exchanges, olderPage, topicView } from "../src/index.ts";
 
 const alice = { id: "a", name: "Alice" };

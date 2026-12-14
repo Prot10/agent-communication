@@ -1,5 +1,5 @@
 // The Tasks tab: work the person accepted and the tasks their chat holds.
-import type { DirectoryResponse } from "@agentcomm/protocol";
+import type { DirectoryResponse } from "@agentlane/protocol";
 import type { RenderChildren } from "claude-code";
 import type { Chat } from "../chat.ts";
 import { from, isWaitingWork, isWork, type Kit, undrafted } from "../panel.ts";

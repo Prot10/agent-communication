@@ -7,7 +7,7 @@ import { readConfig } from "../src/config.ts";
 
 const needed = {
 	PUBLIC_URL: "https://agents.example.test/",
-	DATABASE_URL: "postgres://agentcomm@db/agentcomm",
+	DATABASE_URL: "postgres://agentlane@db/agentlane",
 	SMTP_URL: "smtp://mail:25",
 	MAIL_FROM: "agents@example.test",
 };
@@ -28,7 +28,7 @@ test("defaults, and the forms the values are read in", () => {
 });
 
 test("a setting can come from the file named by <NAME>_FILE", () => {
-	const file = join(mkdtempSync(join(tmpdir(), "agentcomm-")), "password");
+	const file = join(mkdtempSync(join(tmpdir(), "agentlane-")), "password");
 	writeFileSync(file, "s3cret\n");
 	assert.equal(
 		readConfig({ ...needed, DATABASE_PASSWORD_FILE: file }).DATABASE_PASSWORD,

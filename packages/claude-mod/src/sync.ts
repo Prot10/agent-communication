@@ -8,8 +8,8 @@ import {
 	replyFrame,
 	startSync,
 	type Transport,
-} from "@agentcomm/client-core";
-import type { Message, SyncResponse } from "@agentcomm/protocol";
+} from "@agentlane/client-core";
+import type { Message, SyncResponse } from "@agentlane/protocol";
 import {
 	type $,
 	announce,
@@ -99,10 +99,10 @@ async function start(
 	serverUrl: string,
 	ended?: string,
 ): Promise<void> {
-	// AGENTCOMM_TOKEN replaces the stored token, as GH_TOKEN does for gh: a
+	// AGENTLANE_TOKEN replaces the stored token, as GH_TOKEN does for gh: a
 	// headless run cannot link in a browser. The name is a literal for the validator.
 	const token =
-		(await $.env.get("AGENTCOMM_TOKEN").catch(() => undefined)) ||
+		(await $.env.get("AGENTLANE_TOKEN").catch(() => undefined)) ||
 		(await $.store.get(TOKEN_KEY));
 	if (typeof token !== "string" || token === "") return;
 	const client = clientFor($, serverUrl, token);

@@ -8,14 +8,14 @@
 // the elements to draw, one line a press, from the press's own module. A
 // falsy entry is dropped (a press a person may not use is left out), and no
 // row is drawn when none is left. A press's key is `<verb>-<space or topic id>`.
-import type { Client } from "@agentcomm/client-core";
+import type { Client } from "@agentlane/client-core";
 import type {
 	DirectoryResponse,
 	Mode,
 	Role,
 	Space,
 	Topic,
-} from "@agentcomm/protocol";
+} from "@agentlane/protocol";
 import type { RenderChildren } from "claude-code";
 import type { $, Chat } from "../chat.ts";
 import { type Kit, press } from "../panel.ts";

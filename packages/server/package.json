@@ -1,5 +1,5 @@
 {
-	"name": "@agentcomm/server",
+	"name": "@agentlane/server",
 	"version": "0.1.0",
 	"private": true,
 	"type": "module",
@@ -8,7 +8,7 @@
 		"start": "node src/main.ts"
 	},
 	"dependencies": {
-		"@agentcomm/protocol": "0.1.0",
+		"@agentlane/protocol": "0.1.0",
 		"@hono/node-server": "2.1.11",
 		"hono": "4.13.23",
 		"nodemailer": "10.6.3",

@@ -6,7 +6,7 @@ import { randomBytes } from "node:crypto";
 import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { DeviceStartResponse } from "@agentcomm/protocol";
+import type { DeviceStartResponse } from "@agentlane/protocol";
 
 export const SERVER_URL = "http://127.0.0.1:18080";
 const MAILPIT_URL = "http://127.0.0.1:18025";
@@ -20,7 +20,7 @@ function compose(...args: string[]): void {
 		[
 			"compose",
 			"-p",
-			"agentcomm-test",
+			"agentlane-test",
 			"-f",
 			"compose.yaml",
 			"-f",
@@ -34,7 +34,7 @@ function compose(...args: string[]): void {
 let secrets: string | undefined;
 function settings(): Record<string, string> {
 	if (!secrets) {
-		secrets = mkdtempSync(join(tmpdir(), "agentcomm-secrets-"));
+		secrets = mkdtempSync(join(tmpdir(), "agentlane-secrets-"));
 		// The image's user (uid 65532) must be able to read them.
 		chmodSync(secrets, 0o755);
 		writeFileSync(
@@ -44,16 +44,16 @@ function settings(): Record<string, string> {
 		writeFileSync(join(secrets, "smtp_password"), "");
 	}
 	return {
-		AGENTCOMM_TEST_SECRETS: secrets,
+		AGENTLANE_TEST_SECRETS: secrets,
 		PUBLIC_URL: SERVER_URL,
 		BIND: "127.0.0.1:18080",
 		SMTP_URL: "smtp://mailpit:1025",
-		MAIL_FROM: "agentcomm@example.test",
+		MAIL_FROM: "agentlane@example.test",
 		ADMIN_EMAILS: ADMIN,
 	};
 }
 
-/** Starts the stack on the image `agentcomm-server:test`; returns when every health check passes. */
+/** Starts the stack on the image `agentlane-server:test`; returns when every health check passes. */
 export const up = () => compose("up", "--detach", "--wait");
 /** Stops the stack and deletes its database. */
 export const down = () => compose("down", "--volumes");

@@ -16,7 +16,7 @@ test("the server answers its health check and applied its migrations", async () 
 		"inspect",
 		"--format",
 		"{{.State.Health.Status}} {{.Config.User}}",
-		"agentcomm-test-server-1",
+		"agentlane-test-server-1",
 	]);
 	// 65532 is the image's unprivileged user.
 	assert.equal(String(health).trim(), "healthy 65532");

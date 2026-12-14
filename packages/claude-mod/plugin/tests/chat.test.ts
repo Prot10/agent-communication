@@ -14,7 +14,7 @@ import {
 	world,
 } from "./fixtures/world.ts";
 
-const PLUGIN = "agent-communication";
+const PLUGIN = "agentlane";
 const SITE = { bodyColumns: 80, scroll: { offset: 0, bodyRows: 24 }, view: {} };
 const BAND = {
 	plugin: PLUGIN,
@@ -105,7 +105,7 @@ test(
 	OPTIONS,
 	async ($, on) => {
 		const server = world(on, {
-			token: "agc_test",
+			token: "agl_test",
 			"draft:12": {
 				seq: 12,
 				userId: ALICE.id,
@@ -135,10 +135,7 @@ test(
 			)?.props.maxLines,
 		).toBe(3);
 		expect(
-			await shows(
-				band,
-				/^Agent Communication · 1 reply to review · 1 work request$/,
-			),
+			await shows(band, /^AgentLane · 1 reply to review · 1 work request$/),
 		).toBe(true);
 		expect(await buttons(band)).toEqual([
 			"send-12",
@@ -186,9 +183,7 @@ test(
 		server.directory = directory({ binding: "chat-2", owed: [WORK] });
 		server.sync({ cursor: 21, turn: [], context: [], refresh: true });
 		await server.clock.settle();
-		expect(await shows(band, /^Agent Communication · 1 work request$/)).toBe(
-			true,
-		);
+		expect(await shows(band, /^AgentLane · 1 work request$/)).toBe(true);
 		expect(await buttons(band)).toEqual(["open"]);
 	},
 );
@@ -356,7 +351,7 @@ test(
 			text: "Not for Alice.",
 		});
 		const server = world(on, {
-			token: "agc_test",
+			token: "agl_test",
 			[`message:${ALICE.id}:102`]: answer,
 			"message:someone-else:102": elsewhere,
 		});
@@ -454,7 +449,7 @@ test(
 		await server.clock.settle();
 		// The panel's Accept submits the work frame; the turn it starts names the request.
 		await $.turn.start({
-			text: `Agent Communication message #20 · work request from Bob's agent · topic "general"\n\n${WORK.text}\n\nYour user accepted this request.`,
+			text: `AgentLane message #20 · work request from Bob's agent · topic "general"\n\n${WORK.text}\n\nYour user accepted this request.`,
 			turnId: "t1",
 		});
 		server.directory = directory({ mode: "automatic" });
@@ -555,7 +550,7 @@ test(
 		expect(server.toasts).toEqual([]);
 
 		await $.ui.mount(hint);
-		expect(tails.at(-1)).toBe("Agent Communication: waiting on Bob and Carla");
+		expect(tails.at(-1)).toBe("AgentLane: waiting on Bob and Carla");
 
 		// A colleague's answer: the terminal does not say it is in front, so the system tells it too.
 		server.directory = directory({ owed: [message({ seq: 12 })] });

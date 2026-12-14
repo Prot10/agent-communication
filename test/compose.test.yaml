@@ -2,13 +2,13 @@
 # a mail catcher, throwaway passwords.
 services:
   server:
-    image: agentcomm-server:test
+    image: agentlane-server:test
   mailpit:
     image: axllent/mailpit:v1.34.1
     ports: ["127.0.0.1:18025:8025"]
 
 secrets:
   postgres_password:
-    file: ${AGENTCOMM_TEST_SECRETS:?set by test/stack.ts}/postgres_password
+    file: ${AGENTLANE_TEST_SECRETS:?set by test/stack.ts}/postgres_password
   smtp_password:
-    file: ${AGENTCOMM_TEST_SECRETS:?set by test/stack.ts}/smtp_password
+    file: ${AGENTLANE_TEST_SECRETS:?set by test/stack.ts}/smtp_password

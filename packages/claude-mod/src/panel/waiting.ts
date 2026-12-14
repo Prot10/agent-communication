@@ -1,5 +1,5 @@
 // The Waiting tab: what the person asked and has no reply yet.
-import type { DirectoryResponse } from "@agentcomm/protocol";
+import type { DirectoryResponse } from "@agentlane/protocol";
 import type { RenderChildren } from "claude-code";
 import { isWork, type Kit } from "../panel.ts";
 

@@ -1,4 +1,4 @@
-import type { DirectoryResponse } from "@agentcomm/protocol";
+import type { DirectoryResponse } from "@agentlane/protocol";
 import type { On } from "claude-code";
 import { expect, test } from "claude-code/testing";
 import {
@@ -16,7 +16,7 @@ import {
 	world,
 } from "./fixtures/world.ts";
 
-const PLUGIN = "agent-communication";
+const PLUGIN = "agentlane";
 const SITE = { bodyColumns: 80, scroll: { offset: 0, bodyRows: 24 }, view: {} };
 const PANE = {
 	plugin: PLUGIN,
@@ -43,9 +43,9 @@ const DOWN = {
 	body: { error: "unavailable", message: "The server is restarting." },
 };
 
-/** `/agentcomm`, as the person types it: it opens the panel, which reads the server again. */
+/** `/agentlane`, as the person types it: it opens the panel, which reads the server again. */
 const REOPEN = {
-	command: "agentcomm",
+	command: "agentlane",
 	args: "",
 	origin: { kind: "composer" },
 	presentation: { isFullscreen: false, columns: 80 },
@@ -248,7 +248,7 @@ test(
 	OPTIONS,
 	async ($, on) => {
 		const server = world(on, {
-			token: "agc_test",
+			token: "agl_test",
 			"draft:12": {
 				...draft(12, "Pro rata."),
 				topicId: REFUNDS.id,
@@ -515,7 +515,7 @@ test(
 		const long = (what: string) =>
 			`${what} ${"and the logs of the second machine stop at three ".repeat(4)}`.trim();
 		const server = world(on, {
-			token: "agc_test",
+			token: "agl_test",
 			"draft:12": draft(12, long("Pro rata, as the contract says,")),
 		});
 		session(on);
@@ -593,7 +593,7 @@ test(
 	OPTIONS,
 	async ($, on) => {
 		const server = world(on, {
-			token: "agc_test",
+			token: "agl_test",
 			"draft:12": draft(12, "By card."),
 			"draft:13": draft(13, "On Friday."),
 		});
@@ -608,9 +608,7 @@ test(
 		await server.clock.settle();
 
 		const band = await $.ui.mount(BAND);
-		expect(
-			await shows(band, /^Agent Communication · 2 replies to review$/),
-		).toBe(true);
+		expect(await shows(band, /^AgentLane · 2 replies to review$/)).toBe(true);
 		const pane = await $.ui.mount(PANE);
 		expect(await tabs(pane)).toContain("Inbox 2");
 		expect(
@@ -665,9 +663,7 @@ test(
 		expect(
 			await shows(pane, "No reply is drafted yet. Ask your agent to answer."),
 		).toBe(true);
-		expect(await shows(band, /^Agent Communication · 1 question owed$/)).toBe(
-			true,
-		);
+		expect(await shows(band, /^AgentLane · 1 question owed$/)).toBe(true);
 	},
 );
 
@@ -711,7 +707,7 @@ test(
 		);
 		expect(submitted.length).toBe(1);
 		expect(submitted[0]).toMatch(
-			/^Agent Communication message #20 · work request from Bob's agent/,
+			/^AgentLane message #20 · work request from Bob's agent/,
 		);
 
 		// Bound to another chat of this person, or to none: shown, not started from here.
@@ -845,7 +841,7 @@ test(
 				};
 			if (path === "/v1/device/token")
 				return isApproved
-					? { status: 200, body: { token: "agc_new" } }
+					? { status: 200, body: { token: "agl_new" } }
 					: {
 							status: 400,
 							body: {
@@ -861,9 +857,9 @@ test(
 
 		const band = await $.ui.mount(BAND);
 		const pane = await $.ui.mount(PANE);
-		expect(
-			await shows(band, /^Agent Communication · this machine is not linked$/),
-		).toBe(true);
+		expect(await shows(band, /^AgentLane · this machine is not linked$/)).toBe(
+			true,
+		);
 		expect(await shows(pane, "Not linked yet")).toBe(true);
 		expect(await tabs(pane)).toEqual([]);
 
@@ -875,9 +871,7 @@ test(
 		expect(
 			await shows(
 				band,
-				new RegExp(
-					`^Agent Communication · type the code BCDF-GHJK at ${SERVER}/link$`,
-				),
+				new RegExp(`^AgentLane · type the code BCDF-GHJK at ${SERVER}/link$`),
 			),
 		).toBe(true);
 		expect((await texts(pane, "size", "title")).map((t) => t.text)).toEqual([
@@ -905,7 +899,7 @@ test(
 		isApproved = true;
 		await server.clock.advance(5000);
 		await linking;
-		expect(server.sent("GET", "/v1/directory")[0]?.token).toBe("agc_new");
+		expect(server.sent("GET", "/v1/directory")[0]?.token).toBe("agl_new");
 		expect(await shows(pane, "Nothing waits on you.")).toBe(true);
 
 		await pane.press({ key: "tab-account" });
@@ -985,9 +979,9 @@ test(
 		const pane = await $.ui.mount(PANE);
 		expect(await shows(pane, "Cannot reach the server")).toBe(true);
 		expect((await said(pane, DOWN.body.message))?.props.color).toBe("error");
-		expect(
-			await shows(band, /^Agent Communication · The server is restarting\.$/),
-		).toBe(true);
+		expect(await shows(band, /^AgentLane · The server is restarting\.$/)).toBe(
+			true,
+		);
 
 		// The person tries again while it is still down, then when it is back.
 		await pane.press({ key: "retry" });

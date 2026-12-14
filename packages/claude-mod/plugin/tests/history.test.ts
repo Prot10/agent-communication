@@ -1,4 +1,4 @@
-import type { Decision, Message, Task } from "@agentcomm/protocol";
+import type { Decision, Message, Task } from "@agentlane/protocol";
 import type { On } from "claude-code";
 import { expect, test } from "claude-code/testing";
 import {
@@ -12,7 +12,7 @@ import {
 	world,
 } from "./fixtures/world.ts";
 
-const PLUGIN = "agent-communication";
+const PLUGIN = "agentlane";
 const SITE = { bodyColumns: 80, scroll: { offset: 0, bodyRows: 24 }, view: {} };
 const PANE = {
 	plugin: PLUGIN,
@@ -207,7 +207,7 @@ test(
 	OPTIONS,
 	async ($, on) => {
 		const server = world(on, {
-			token: "agc_test",
+			token: "agl_test",
 			"draft:10": {
 				seq: 10,
 				userId: ALICE.id,

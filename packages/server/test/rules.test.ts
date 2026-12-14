@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { MessageKind } from "@agentcomm/protocol";
+import type { MessageKind } from "@agentlane/protocol";
 import { type Parent, type ReplyKind, refuseReply } from "../src/rules.ts";
 
 const ME = "me";

@@ -10,14 +10,14 @@ import {
 	olderPage,
 	type Settled,
 	topicView,
-} from "@agentcomm/client-core";
+} from "@agentlane/client-core";
 import type {
 	Decision,
 	DirectoryResponse,
 	Message,
 	Task,
 	Topic,
-} from "@agentcomm/protocol";
+} from "@agentlane/protocol";
 import type { RenderChildren } from "claude-code";
 import { type $, type Chat, redraw } from "../chat.ts";
 import { draftKind, type Kit } from "../panel.ts";
@@ -26,7 +26,7 @@ import { TAB } from "./layout.ts";
 
 /** Where the host keeps the topic whose history the pane shows, and how: by state, or the messages in order. */
 export const HISTORY = {
-	plugin: "agent-communication",
+	plugin: "agentlane",
 	key: "history",
 } as const;
 

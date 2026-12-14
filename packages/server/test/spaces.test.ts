@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import type { DirectoryResponse } from "@agentcomm/protocol";
+import type { DirectoryResponse } from "@agentlane/protocol";
 import { type Fixture, start, type Team, team } from "./helpers.ts";
 
 let server: Fixture;

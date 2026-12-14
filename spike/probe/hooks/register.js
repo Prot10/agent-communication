@@ -3,8 +3,8 @@
 //   claude --plugin-dir spike/probe
 // and follow docs/spike.md, "Checks at the app".
 
-const PANE = 'agentcomm-probe'
-const SELF_PANE = 'agentcomm-probe-self'
+const PANE = 'agentlane-probe'
+const SELF_PANE = 'agentlane-probe-self'
 const TICK_MS = 5000
 
 // A value of this module instance: two chats that show the same one share
@@ -42,13 +42,13 @@ async function selfOpen($) {
 export function register(on) {
   on('session.start', async ($, e, next) => {
     const started = await next(e)
-    await $.command.register({ name: 'agentcomm-probe', description: 'Open the probe pane', immediate: true })
+    await $.command.register({ name: 'agentlane-probe', description: 'Open the probe pane', immediate: true })
     void tick($)
     return started
   })
 
-  on('command.run', { command: 'agentcomm-probe' }, async ($) => {
-    await $.ui.open({ id: PANE, title: 'Agent Communication probe', focus: true, closeOnEscape: true })
+  on('command.run', { command: 'agentlane-probe' }, async ($) => {
+    await $.ui.open({ id: PANE, title: 'AgentLane probe', focus: true, closeOnEscape: true })
     return {}
   })
 
@@ -66,11 +66,11 @@ export function register(on) {
       flexDirection: 'row',
       columnGap: 2,
       children: [
-        Text({ children: [`agentcomm probe · ${e.surface} · ticks ${seen.ticks}`] }),
+        Text({ children: [`agentlane probe · ${e.surface} · ticks ${seen.ticks}`] }),
         Button({
           key: 'open',
           label: 'Open',
-          onPress: () => $.ui.open({ id: PANE, title: 'Agent Communication probe', focus: true, closeOnEscape: true }),
+          onPress: () => $.ui.open({ id: PANE, title: 'AgentLane probe', focus: true, closeOnEscape: true }),
         }),
       ],
     })

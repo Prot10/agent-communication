@@ -4,10 +4,10 @@
 #   bash spike/run.sh         from the repository root
 #   CLAUDE='npx -y @anthropic-ai/claude-code@2.1.337' bash spike/run.sh
 #                             the same checks on another version
-# Output goes to $OUT (default /tmp/agentcomm-spike), never into the repository.
+# Output goes to $OUT (default /tmp/agentlane-spike), never into the repository.
 set -u
 cd "$(dirname "$0")/.."
-OUT=${OUT:-/tmp/agentcomm-spike}
+OUT=${OUT:-/tmp/agentlane-spike}
 CLAUDE=${CLAUDE:-claude}
 URL=http://127.0.0.1:8787
 rm -rf "$OUT" spike/out && mkdir -p "$OUT" spike/out

@@ -1,13 +1,13 @@
 // The Account tab: who the person is on which server, their machines, and
 // Unlink.
-import type { Client } from "@agentcomm/client-core";
-import type { DirectoryResponse } from "@agentcomm/protocol";
+import type { Client } from "@agentlane/client-core";
+import type { DirectoryResponse } from "@agentlane/protocol";
 import type { RenderChildren } from "claude-code";
 import type { $, Chat } from "../chat.ts";
 import { type Kit, machines, press, unlink } from "../panel.ts";
 
 /** Whether the person keeps the list of their machines open: a press writes it, and the pane is drawn again. */
-const MACHINES = { plugin: "agent-communication", key: "machines" } as const;
+const MACHINES = { plugin: "agentlane", key: "machines" } as const;
 
 export async function accountCards(
 	$: $,

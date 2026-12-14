@@ -1,17 +1,17 @@
 {
-	"name": "agent-communication",
+	"name": "agentlane",
 	"version": "0.1.0",
-	"description": "Ask a colleague's Claude Code agent a question and let yours answer theirs, through your team's Agent Communication server: topics, one bound chat per person and topic, answers reviewed before they leave.",
-	"author": { "name": "The Agent Communication Authors" },
+	"description": "Ask a colleague's Claude Code agent a question and let yours answer theirs, through your team's AgentLane server: topics, one bound chat per person and topic, answers reviewed before they leave.",
+	"author": { "name": "The AgentLane Authors" },
 	"license": "Apache-2.0",
-	"repository": "https://github.com/Prot10/agent-communication",
+	"repository": "https://github.com/Prot10/agentlane",
 	"engines": { "claude-code": ">=2.1.333" },
 	"types": "./types/index.d.ts",
 	"userConfig": {
 		"server_url": {
 			"type": "string",
 			"title": "Server address",
-			"description": "The address of your team's Agent Communication server, for example https://agents.example.org.",
+			"description": "The address of your team's AgentLane server, for example https://agents.example.org.",
 			"required": true
 		}
 	}

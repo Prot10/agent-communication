@@ -10,11 +10,11 @@ import { createWriteStream, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import type { Message } from "@agentcomm/protocol";
+import type { Message } from "@agentlane/protocol";
 import { ADMIN, call, down, link, SERVER_URL, up } from "./stack.ts";
 
 const ROOT = join(import.meta.dirname, "..");
-const TOOL = "mcp__agent-communication__";
+const TOOL = "mcp__agentlane__";
 const TURN_MS = 240_000;
 
 // biome-ignore lint/suspicious/noExplicitAny: a line of Claude Code's stream-json output.
@@ -33,7 +33,7 @@ class Session {
 		files: Record<string, string>,
 		allowed: string[],
 	) {
-		const folder = mkdtempSync(join(tmpdir(), `agentcomm-e2e-${name}-`));
+		const folder = mkdtempSync(join(tmpdir(), `agentlane-e2e-${name}-`));
 		// The session's whole output, to read when a run fails.
 		const log = createWriteStream(`${folder}.jsonl`);
 		console.log(`${name}: ${folder}.jsonl`);
@@ -41,7 +41,7 @@ class Session {
 			writeFileSync(join(folder, name), text);
 		const settings = {
 			pluginConfigs: {
-				"agent-communication": { options: { server_url: SERVER_URL } },
+				agentlane: { options: { server_url: SERVER_URL } },
 			},
 		};
 		this.#process = spawn(
@@ -61,7 +61,7 @@ class Session {
 				"--verbose",
 				...(allowed.length > 0 ? ["--allowedTools", ...allowed] : []),
 			],
-			{ cwd: folder, env: { ...process.env, AGENTCOMM_TOKEN: token } },
+			{ cwd: folder, env: { ...process.env, AGENTLANE_TOKEN: token } },
 		);
 		let rest = "";
 		this.#process.stdout?.on("data", (chunk) => {
@@ -172,7 +172,7 @@ test("Alice's agent asks Bob's; Bob's bound chat answers from its project, read-
 	const alice = new Session("alice", aliceToken, {}, [`${TOOL}ask`]);
 	sessions.push(alice);
 	alice.say(
-		'Use the ask tool of the agent-communication plugin once: in the topic "general", ask Bob which port the payments service listens on. When the tool has answered, reply with the single word asked.',
+		'Use the ask tool of the agentlane plugin once: in the topic "general", ask Bob which port the payments service listens on. When the tool has answered, reply with the single word asked.',
 	);
 	await alice.turn(1);
 	assert.deepEqual(
@@ -200,7 +200,7 @@ test("Alice's agent asks Bob's; Bob's bound chat answers from its project, read-
 	for (const name of answering)
 		assert.match(
 			name,
-			/^(Read|Grep|Glob|mcp__agent-communication__(reply|history|directory))$/,
+			/^(Read|Grep|Glob|mcp__agentlane__(reply|history|directory))$/,
 		);
 
 	// The answer starts a turn in Alice's idle chat; then she asks her agent about it.

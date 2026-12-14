@@ -1,5 +1,5 @@
 // How a message and a task are read from the database, for every route that returns one.
-import type { Message, Task } from "@agentcomm/protocol";
+import type { Message, Task } from "@agentlane/protocol";
 import type { Sql } from "./db.ts";
 
 /** Work requests that still wait for something. */

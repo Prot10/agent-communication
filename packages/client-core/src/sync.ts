@@ -1,6 +1,6 @@
 // The loop every client runs for one chat: a held call after another, the
 // cursor kept between them, a wait that grows while the server is away.
-import type { SyncResponse } from "@agentcomm/protocol";
+import type { SyncResponse } from "@agentlane/protocol";
 import { type Client, Refused } from "./api.ts";
 
 export type SyncDeps = {

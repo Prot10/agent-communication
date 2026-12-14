@@ -1,6 +1,6 @@
 // What every route shares: the refusal that becomes a JSON error, body
 // parsing, and the context of a signed-in call.
-import type { Person } from "@agentcomm/protocol";
+import type { Person } from "@agentlane/protocol";
 import type { Context } from "hono";
 import * as z from "zod";
 import type { Config } from "./config.ts";

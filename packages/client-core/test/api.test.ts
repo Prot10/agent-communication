@@ -22,7 +22,7 @@ test("a call carries the token and its JSON body to the path of the route", asyn
 	const client = createClient(
 		transport,
 		"https://agents.example.test/",
-		"agc_token",
+		"agl_token",
 	);
 	const answer = await client.send("topic-1", {
 		kind: "note",
@@ -36,7 +36,7 @@ test("a call carries the token and its JSON body to the path of the route", asyn
 			url: "https://agents.example.test/v1/topics/topic-1/messages",
 			method: "POST",
 			headers: {
-				authorization: "Bearer agc_token",
+				authorization: "Bearer agl_token",
 				"content-type": "application/json",
 			},
 			body: '{"kind":"note","text":"Hello","by":"agent","session":"chat"}',
@@ -91,12 +91,12 @@ test("linking polls until the person approved the machine", async () => {
 			status: 400,
 			text: '{"error":"authorization_pending","message":"Not yet."}',
 		},
-		{ status: 200, text: '{"token":"agc_new"}' },
+		{ status: 200, text: '{"token":"agl_new"}' },
 		{ status: 400, text: '{"error":"expired_token","message":"Start again."}' },
 	);
 	const client = createClient(transport, "http://localhost:8080");
 	assert.equal(await client.pollLink("code"), undefined);
-	assert.equal(await client.pollLink("code"), "agc_new");
+	assert.equal(await client.pollLink("code"), "agl_new");
 	await assert.rejects(client.pollLink("code"), { code: "expired_token" });
 });
 

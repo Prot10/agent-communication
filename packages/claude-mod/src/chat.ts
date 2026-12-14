@@ -1,23 +1,23 @@
 // What the mod holds for one chat: its connection to the server and what it
 // last read there. Kept by session id, since the app may run several chats
 // on one copy of this module.
-import type { Client, SyncLoop } from "@agentcomm/client-core";
+import type { Client, SyncLoop } from "@agentlane/client-core";
 import type {
 	DirectoryResponse,
 	Message,
 	Mode,
 	Topic,
-} from "@agentcomm/protocol";
+} from "@agentlane/protocol";
 import type { EngineInterface } from "claude-code";
 
 export type $ = EngineInterface;
 
-export const PLUGIN = "agent-communication";
+export const PLUGIN = "agentlane";
 export const tool = (name: string): string => `mcp__${PLUGIN}__${name}`;
 /** The tools a frame tells the agent to call. */
 export const TOOLS = { ask: tool("ask"), reply: tool("reply") };
 export const PANE = PLUGIN;
-export const TITLE = "Agent Communication";
+export const TITLE = "AgentLane";
 
 /** A reply written while its topic is in review mode, kept in `$.store` until the person sends or discards it. */
 export type Draft = {

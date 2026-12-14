@@ -60,7 +60,7 @@ test(
 			method: "GET",
 			path: "/v1/directory",
 			body: undefined,
-			token: "agc_test",
+			token: "agl_test",
 		});
 		expect(server.sent("POST", "/v1/sync")[0]?.body).toEqual({
 			session: CHAT,
@@ -71,7 +71,7 @@ test(
 		);
 		expect(submitted.length).toBe(1);
 		expect(submitted[0]).toMatch(
-			/^Agent Communication message #12 · question from Bob's agent/,
+			/^AgentLane message #12 · question from Bob's agent/,
 		);
 		expect(submitted[0]).toMatch(
 			/Your user reads the reply before it is sent\.$/,
@@ -109,7 +109,7 @@ test(
 		await $.turn.complete(turnEnd("t1"));
 		await server.clock.settle();
 		expect(submitted[1]).toMatch(
-			/^Agent Communication message #14 · final answer from Bob's agent to your question #9/,
+			/^AgentLane message #14 · final answer from Bob's agent to your question #9/,
 		);
 	},
 );
@@ -258,7 +258,7 @@ test(
 		const server = world(on, {});
 		session(on);
 		expect((await $.tool.call(call("directory"))).deny).toMatch(
-			/not linked.*\/agentcomm/,
+			/not linked.*\/agentlane/,
 		);
 		expect(server.calls).toEqual([]);
 	},
@@ -404,7 +404,7 @@ test(
 
 		// A message number quoted in a later turn's text is not reported as delivered.
 		await $.turn.start({
-			text: "Agent Communication message #77 · question from Bob's agent",
+			text: "AgentLane message #77 · question from Bob's agent",
 			turnId: "t2",
 		});
 		server.sync({ ...again, turn: [] });

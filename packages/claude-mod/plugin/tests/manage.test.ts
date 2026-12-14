@@ -2,7 +2,7 @@ import type {
 	DirectoryResponse,
 	Space,
 	TopicMember,
-} from "@agentcomm/protocol";
+} from "@agentlane/protocol";
 import type { On } from "claude-code";
 import { expect, test } from "claude-code/testing";
 import {
@@ -14,7 +14,7 @@ import {
 	world,
 } from "./fixtures/world.ts";
 
-const PLUGIN = "agent-communication";
+const PLUGIN = "agentlane";
 /** The dock of a 110-column terminal: 39 cells inside its frame. */
 const PANE = {
 	plugin: PLUGIN,

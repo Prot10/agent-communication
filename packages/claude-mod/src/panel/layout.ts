@@ -12,9 +12,9 @@ import type {
 import type { $ } from "../chat.ts";
 import type { shapes } from "../shapes.ts";
 
-export type Tab = PluginState["agent-communication"]["tab"];
+export type Tab = PluginState["agentlane"]["tab"];
 /** Where the host keeps the tab the pane shows: a press writes it, and the pane that read it is drawn again. */
-export const TAB = { plugin: "agent-communication", key: "tab" } as const;
+export const TAB = { plugin: "agentlane", key: "tab" } as const;
 
 /** What Enter does in a draft's field. */
 export const SAVE = "save";

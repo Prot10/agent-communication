@@ -1,6 +1,6 @@
 declare module 'claude-code' {
   interface PluginState {
-    'agentcomm-spike': {
+    'agentlane-spike': {
       probe: { turn: string }
     }
   }

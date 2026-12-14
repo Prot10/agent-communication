@@ -1,7 +1,7 @@
 // What every surface of the mod is drawn with: the topics' colours and the
 // shapes of a card, on the surface that asks. The pane, the band and the
 // rows in the transcript share them, so a topic looks the same everywhere.
-import type { DirectoryResponse } from "@agentcomm/protocol";
+import type { DirectoryResponse } from "@agentlane/protocol";
 import type { Color, RenderChildren, RenderInput, Space } from "claude-code";
 import type { $ } from "./chat.ts";
 import { layout } from "./panel/layout.ts";

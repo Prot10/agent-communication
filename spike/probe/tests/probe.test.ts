@@ -2,12 +2,12 @@ import { expect, test } from 'claude-code/testing'
 
 // What Claude Code passes to a ui.render hook for the pane, apart from the app.
 const PANE = {
-  plugin: 'agentcomm-probe',
+  plugin: 'agentlane-probe',
   component: 'Pane',
-  requestId: 'agentcomm-probe',
+  requestId: 'agentlane-probe',
   viewport: { columns: 120, rows: 40 },
   props: {
-    title: 'Agent Communication probe',
+    title: 'AgentLane probe',
     isFocused: true,
     bodyColumns: 80,
     placement: 'inline',

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
-import type { Message, SyncResponse } from "@agentcomm/protocol";
+import type { Message, SyncResponse } from "@agentlane/protocol";
 import { serve } from "@hono/node-server";
 import {
 	type Fixture,

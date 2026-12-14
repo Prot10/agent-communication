@@ -14,10 +14,10 @@ const DEFAULT_SERVER = 'http://127.0.0.1:8787'
 // `probeTimeouts`), so the hold stays under it.
 const HOLD_SECONDS = 25
 // The name `$.tool.register` answers for the tool `ask` of this plugin.
-const ASK_TOOL = 'mcp__agentcomm-spike__ask'
+const ASK_TOOL = 'mcp__agentlane-spike__ask'
 const READ_ONLY = "This turn answers a colleague's question and is read-only."
 // Second run: a value held by the host for the session (`$.state`).
-const PROBE_STATE = { plugin: 'agentcomm-spike', key: 'probe' }
+const PROBE_STATE = { plugin: 'agentlane-spike', key: 'probe' }
 
 const state = {
   server: DEFAULT_SERVER,
@@ -139,7 +139,7 @@ export function register(on) {
     const started = await next(e)
     if (state.isStarted) return started
     state.isStarted = true
-    state.server = (await $.env.get('AGENTCOMM_SPIKE_SERVER').catch(() => undefined)) || DEFAULT_SERVER
+    state.server = (await $.env.get('AGENTLANE_SPIKE_SERVER').catch(() => undefined)) || DEFAULT_SERVER
     const session = await $.session.id()
     await log($, 'session.start', { session })
 
