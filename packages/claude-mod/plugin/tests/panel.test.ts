@@ -834,6 +834,59 @@ test(
 );
 
 test(
+	"the list of machines opens and closes from the same button, and each opening reads it again",
+	OPTIONS,
+	async ($, on) => {
+		const server = world(on);
+		session(on);
+		const machine = (n: number, name: string) => ({
+			...DEVICE,
+			id: id(100 + n),
+			name,
+			is_current: false,
+		});
+		const [PHONE, TABLET] = [machine(1, "phone"), machine(2, "tablet")];
+		let devices = [DEVICE, PHONE];
+		server.answer = ({ method, path }) =>
+			method === "GET" && path === "/v1/me"
+				? { status: 200, body: { person: ALICE, devices } }
+				: undefined;
+		const reads = () =>
+			server.calls.filter(
+				(call) => call.method === "GET" && call.path === "/v1/me",
+			).length;
+		await $.session.start(START);
+		await server.clock.settle();
+
+		const pane = await $.ui.mount(PANE);
+		await pane.press({ key: "tab-account" });
+		const button = async () => (await pane.find({ key: "machines" }))?.text;
+		expect(await button()).toBe("My machines");
+		expect(await pane.find({ key: `revoke-${PHONE.id}` })).toBeUndefined();
+
+		const before = reads();
+		await pane.press({ key: "machines" });
+		expect(reads()).toBe(before + 1);
+		expect(await pane.find({ key: `revoke-${PHONE.id}` })).toBeDefined();
+		expect(await button()).toBe("Hide machines");
+
+		// Closing asks the server nothing.
+		const sent = server.calls.length;
+		await pane.press({ key: "machines" });
+		expect(server.calls.length).toBe(sent);
+		expect(await pane.find({ key: `revoke-${PHONE.id}` })).toBeUndefined();
+		expect(await button()).toBe("My machines");
+
+		// Opening again shows what holds now, not the list read the first time.
+		devices = [DEVICE, PHONE, TABLET];
+		await pane.press({ key: "machines" });
+		expect(reads()).toBe(before + 2);
+		expect(await pane.find({ key: `revoke-${TABLET.id}` })).toBeDefined();
+		expect(await button()).toBe("Hide machines");
+	},
+);
+
+test(
 	"a server that does not answer is said so, and the panel fills when it answers again",
 	OPTIONS,
 	async ($, on) => {
