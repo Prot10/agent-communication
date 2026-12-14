@@ -547,6 +547,13 @@ test(
 		expect(await shows(pane, /^1 reply to review · 1 question owed$/)).toBe(
 			true,
 		);
+		// The open tab's cards are the one part that scrolls; the strip stays.
+		const scrolling = (await pane.findAll({ type: "Box" })).filter(
+			(box) => box.props.overflowY === "scroll",
+		);
+		expect(scrolling.length).toBe(1);
+		expect(scrolling[0]?.text.startsWith("1 reply to review")).toBe(true);
+		expect(scrolling[0]?.text.includes("Waiting")).toBe(false);
 		// The draft is whole: what is sent is what the card shows.
 		expect(
 			(await said(pane, long("Pro rata, as the contract says,")))?.props
