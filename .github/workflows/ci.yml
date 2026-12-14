@@ -14,12 +14,12 @@ jobs:
       postgres:
         image: postgres:${{ matrix.postgres }}
         env:
-          POSTGRES_USER: agentcomm
+          POSTGRES_USER: agentlane
           POSTGRES_PASSWORD: dev
-          POSTGRES_DB: agentcomm
+          POSTGRES_DB: agentlane
         ports: ["54319:5432"]
         options: >-
-          --health-cmd "pg_isready -U agentcomm -d agentcomm"
+          --health-cmd "pg_isready -U agentlane -d agentlane"
           --health-interval 2s --health-timeout 2s --health-retries 30
       mailpit:
         image: axllent/mailpit:v1.34.1

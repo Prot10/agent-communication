@@ -4,7 +4,7 @@ import type {
 	DirectoryResponse,
 	Message,
 	SyncResponse,
-} from "@agentcomm/protocol";
+} from "@agentlane/protocol";
 import type { On, SessionStartInput, TurnCompleteInput } from "claude-code";
 import { mock } from "claude-code/testing";
 
@@ -19,7 +19,7 @@ export const START: SessionStartInput = {
 	isInteractive: true,
 };
 /** The full name of one of the mod's tools. */
-export const AGENT = "mcp__agent-communication__";
+export const AGENT = "mcp__agentlane__";
 /** A call of one of the mod's tools, as the engine raises it. */
 export const call = (name: string, input: Record<string, unknown> = {}) => ({
 	tool: `${AGENT}${name}`,
@@ -160,10 +160,11 @@ export type World = {
 	sent(method: string, path: string): Call[];
 };
 
-/** Registers the world. `store` is what `$.store` holds at the start: a token unless the test says otherwise. */
+/** Registers the world. `store` is what `$.store` holds at the start: a token unless the test says otherwise; `env`, the variables `$.env` reads. */
 export function world(
 	on: On,
-	store: Record<string, unknown> = { token: "agc_test" },
+	store: Record<string, unknown> = { token: "agl_test" },
+	env: Record<string, string> = {},
 ): World {
 	const here: World = {
 		calls: [],
@@ -183,7 +184,7 @@ export function world(
 	let held: (response: SyncResponse) => void = (response) =>
 		void here.syncs.push(response);
 	mock.store(on, store);
-	mock.env(on, {});
+	mock.env(on, env);
 	on("session.id", () => ({ value: CHAT }));
 	on("session.root", () => ({ value: ROOT }));
 	on("ui.toast", (_$, e) => {
@@ -201,8 +202,8 @@ export function world(
 		value: here.isPaneShown
 			? [
 					{
-						id: "agent-communication",
-						title: "Agent Communication",
+						id: "agentlane",
+						title: "AgentLane",
 						isShown: true,
 						isFocused: true,
 						isPlaced: true,

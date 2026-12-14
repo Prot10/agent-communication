@@ -1,17 +1,17 @@
 # Development and tests only: PostgreSQL and a mail catcher on localhost.
 #   docker compose -f compose.dev.yaml up -d --wait
 # The password is a fixture for a database bound to 127.0.0.1, not a secret.
-name: agentcomm-dev
+name: agentlane-dev
 services:
   postgres:
     image: postgres:19
     environment:
-      POSTGRES_USER: agentcomm
+      POSTGRES_USER: agentlane
       POSTGRES_PASSWORD: dev
-      POSTGRES_DB: agentcomm
+      POSTGRES_DB: agentlane
     ports: ["127.0.0.1:54319:5432"]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U agentcomm -d agentcomm"]
+      test: ["CMD-SHELL", "pg_isready -U agentlane -d agentlane"]
       interval: 2s
       timeout: 2s
       retries: 30
@@ -21,12 +21,12 @@ services:
     profiles: [pg18]
     image: postgres:18
     environment:
-      POSTGRES_USER: agentcomm
+      POSTGRES_USER: agentlane
       POSTGRES_PASSWORD: dev
-      POSTGRES_DB: agentcomm
+      POSTGRES_DB: agentlane
     ports: ["127.0.0.1:54318:5432"]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U agentcomm -d agentcomm"]
+      test: ["CMD-SHELL", "pg_isready -U agentlane -d agentlane"]
       interval: 2s
       timeout: 2s
       retries: 30

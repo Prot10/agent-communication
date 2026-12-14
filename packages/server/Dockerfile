@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Build from the repository root:
-#   docker build -f packages/server/Dockerfile -t agentcomm-server .
+#   docker build -f packages/server/Dockerfile -t agentlane-server .
 # Node runs the TypeScript sources directly, so there is no build step.
 
 # Both bases are pinned by the digest of their multi-platform index, read on 6 Dec 2026.
@@ -11,7 +11,7 @@ COPY packages/protocol/package.json packages/protocol/
 COPY packages/server/package.json packages/server/
 COPY packages/client-core/package.json packages/client-core/
 COPY packages/claude-mod/package.json packages/claude-mod/
-RUN npm ci --omit=dev --workspace @agentcomm/server
+RUN npm ci --omit=dev --workspace @agentlane/server
 
 # No shell and no package manager; runs as uid 65532.
 FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:856db4bb580bcae43603aeba041fb63ed778add6d65a48a09dcdf6005a271b2c

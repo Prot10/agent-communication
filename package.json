@@ -1,5 +1,5 @@
 {
-	"name": "agent-communication",
+	"name": "agentlane",
 	"private": true,
 	"type": "module",
 	"license": "Apache-2.0",
@@ -13,9 +13,9 @@
 		"check": "biome check && tsc --noEmit",
 		"format": "biome check --write",
 		"test": "node --test \"packages/*/test/**/*.test.ts\"",
-		"test:pg18": "TEST_DATABASE_URL=postgres://agentcomm:dev@127.0.0.1:54318/agentcomm npm test",
-		"test:mod": "npm run validate -w @agentcomm/claude-mod && npm test -w @agentcomm/claude-mod",
-		"build:image": "docker build -f packages/server/Dockerfile -t agentcomm-server:test .",
+		"test:pg18": "TEST_DATABASE_URL=postgres://agentlane:dev@127.0.0.1:54318/agentlane npm test",
+		"test:mod": "npm run validate -w @agentlane/claude-mod && npm test -w @agentlane/claude-mod",
+		"build:image": "docker build -f packages/server/Dockerfile -t agentlane-server:test .",
 		"test:container": "npm run build:image && node --test test/container.test.ts",
 		"test:e2e": "npm run build:image && node --test test/e2e.test.ts"
 	},

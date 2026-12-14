@@ -3,7 +3,7 @@
 // delivery by one hold and loses nothing.
 import type { Pool, Sql } from "./db.ts";
 
-const CHANNEL = "agentcomm";
+const CHANNEL = "agentlane";
 
 /**
  * Tells every copy of the server that a topic has something new and, when

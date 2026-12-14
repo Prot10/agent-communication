@@ -1,6 +1,6 @@
 declare module "claude-code" {
 	interface PluginState {
-		"agent-communication": {
+		agentlane: {
 			/**
 			 * Set while the chat's turn answers a colleague: that turn, the
 			 * message it answers, and the subagents that already ran when it began.

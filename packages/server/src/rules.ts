@@ -1,6 +1,6 @@
 // The rules of an exchange (docs/concepts.md, "Exchanges"; decision 6), as a
 // function of the message replied to. No database here.
-import type { MessageKind } from "@agentcomm/protocol";
+import type { MessageKind } from "@agentlane/protocol";
 
 export type ReplyKind = "final_answer" | "answer_question" | "work_result";
 

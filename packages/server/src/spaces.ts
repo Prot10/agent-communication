@@ -12,7 +12,7 @@ import {
 	type Space,
 	TopicMemberRequest,
 	UpdateTopicRequest,
-} from "@agentcomm/protocol";
+} from "@agentlane/protocol";
 import type { Hono } from "hono";
 import type { Sql } from "./db.ts";
 import { body, type Env, idParam, Refusal, type Server } from "./http.ts";

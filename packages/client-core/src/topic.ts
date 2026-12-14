@@ -8,7 +8,7 @@ import type {
 	Message,
 	Task,
 	WorkState,
-} from "@agentcomm/protocol";
+} from "@agentlane/protocol";
 
 /** Where an exchange stands for the person reading. */
 export type ExchangeState = "waits_on_me" | "i_wait" | "open" | "settled";

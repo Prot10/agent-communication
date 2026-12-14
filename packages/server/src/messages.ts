@@ -5,7 +5,7 @@ import {
 	type Message,
 	PostMessageRequest,
 	type PostMessageResponse,
-} from "@agentcomm/protocol";
+} from "@agentlane/protocol";
 import type { Hono } from "hono";
 import { LIMITS } from "./config.ts";
 import type { Sql } from "./db.ts";

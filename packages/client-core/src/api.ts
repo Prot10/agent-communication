@@ -26,7 +26,7 @@ import type {
 	TasksResponse,
 	TopicMemberRequest,
 	UpdateTopicRequest,
-} from "@agentcomm/protocol";
+} from "@agentlane/protocol";
 
 export type Transport = (
 	url: string,

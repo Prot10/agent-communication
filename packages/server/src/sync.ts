@@ -3,7 +3,7 @@ import {
 	type Message,
 	SyncRequest,
 	type SyncResponse,
-} from "@agentcomm/protocol";
+} from "@agentlane/protocol";
 import type { Hono } from "hono";
 import type { Sql } from "./db.ts";
 import { body, type Env, type Server } from "./http.ts";

@@ -4,7 +4,7 @@ import type {
 	Space,
 	Topic,
 	TopicMember,
-} from "@agentcomm/protocol";
+} from "@agentlane/protocol";
 
 /** No topic or person answers to that name, or several do; the message lists the choices. */
 export class NotFound extends Error {}

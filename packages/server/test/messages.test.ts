@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import type { DirectoryResponse, Message } from "@agentcomm/protocol";
+import type { DirectoryResponse, Message } from "@agentlane/protocol";
 import { MESSAGE_LOCK } from "../src/messages.ts";
 import {
 	type Fixture,

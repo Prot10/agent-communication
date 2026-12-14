@@ -1,6 +1,6 @@
 // The mod's entry: every hook is registered here, directly, as
 // `claude plugin validate` asks.
-import { answeringSeq, framedSeq } from "@agentcomm/client-core";
+import { answeringSeq, framedSeq } from "@agentlane/client-core";
 import type { On, PluginOptions } from "claude-code";
 import { type $, type Chat, chatOf, PANE } from "./chat.ts";
 import { closeGate, gateOf, openGate, READ_ONLY, refusal } from "./gate.ts";
@@ -33,8 +33,8 @@ export function register(on: On, options: PluginOptions) {
 		for (const spec of [...ANSWERING, ...PERMITTED])
 			await $.tool.register(spec);
 		await $.command.register({
-			name: "agentcomm",
-			description: "Open the Agent Communication panel",
+			name: "agentlane",
+			description: "Open the AgentLane panel",
 			immediate: true,
 		});
 		void awake($);
@@ -135,7 +135,7 @@ export function register(on: On, options: PluginOptions) {
 		);
 	}
 
-	on("command.run", { command: "agentcomm" }, async ($) => {
+	on("command.run", { command: "agentlane" }, async ($) => {
 		await openPane($, await awake($));
 		return {};
 	});

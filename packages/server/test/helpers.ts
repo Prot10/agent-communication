@@ -1,7 +1,7 @@
 // A server on a database of its own, and the people of a small team.
 // PostgreSQL and Mailpit come from compose.dev.yaml (docs/testing.md).
 import { randomBytes } from "node:crypto";
-import type { DeviceStartResponse, MeResponse } from "@agentcomm/protocol";
+import type { DeviceStartResponse, MeResponse } from "@agentlane/protocol";
 import type { Hono } from "hono";
 import { createApp } from "../src/app.ts";
 import { type Config, readConfig } from "../src/config.ts";
@@ -12,7 +12,7 @@ import type { Mail } from "../src/mail.ts";
 
 const ADMIN_URL =
 	process.env.TEST_DATABASE_URL ??
-	"postgres://agentcomm:dev@127.0.0.1:54319/agentcomm";
+	"postgres://agentlane:dev@127.0.0.1:54319/agentlane";
 export const SMTP_URL = process.env.TEST_SMTP_URL ?? "smtp://127.0.0.1:1025";
 export const MAILPIT_URL =
 	process.env.TEST_MAILPIT_URL ?? "http://127.0.0.1:8025";
@@ -76,10 +76,10 @@ export async function start(
 	const database = databaseUrl ? undefined : await createDatabase();
 	const url = databaseUrl ?? database?.url ?? "";
 	const config = readConfig({
-		PUBLIC_URL: "http://agentcomm.test",
+		PUBLIC_URL: "http://agentlane.test",
 		DATABASE_URL: url,
 		SMTP_URL,
-		MAIL_FROM: "agentcomm@example.test",
+		MAIL_FROM: "agentlane@example.test",
 		ADMIN_EMAILS: ADMIN,
 		LINK_REQUESTS_PER_HOUR: "100000",
 		...settings,

@@ -4,8 +4,8 @@
 // the account. Each thing is a card under its topic's colour. Sending a
 // drafted reply, accepting work, binding a chat and switching a topic to
 // automatic are presses here, never calls of the agent.
-import { workFrame } from "@agentcomm/client-core";
-import type { Device, Message } from "@agentcomm/protocol";
+import { workFrame } from "@agentlane/client-core";
+import type { Device, Message } from "@agentlane/protocol";
 import type { RenderChildren, RenderInput, RenderSurface } from "claude-code";
 import {
 	type $,
@@ -140,7 +140,7 @@ async function acceptWork($: $, chat: Chat, request: Message): Promise<void> {
 	await chat.client?.work(request.seq, "accept");
 	const entered = await $.prompt.submit({
 		text: workFrame(request, TOOLS),
-		consent: `Accepted work request #${request.seq} from ${request.sender.name} in the Agent Communication panel`,
+		consent: `Accepted work request #${request.seq} from ${request.sender.name} in the AgentLane panel`,
 	});
 	if (entered.drop !== undefined) {
 		throw new Error(

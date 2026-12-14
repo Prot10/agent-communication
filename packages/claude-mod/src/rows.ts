@@ -3,8 +3,8 @@
 // and a drafted reply, with its presses, where `reply` wrote it, under the
 // question it answers. The full view (ctrl+o) keeps the engine's rows, and so
 // does a call that failed.
-import { findMember, findTopic, whoSent } from "@agentcomm/client-core";
-import type { DirectoryResponse, Message } from "@agentcomm/protocol";
+import { findMember, findTopic, whoSent } from "@agentlane/client-core";
+import type { DirectoryResponse, Message } from "@agentlane/protocol";
 import type { RenderChildren, RenderInput } from "claude-code";
 import { type $, type Chat, TOOLS } from "./chat.ts";
 import { cards } from "./panel.ts";
