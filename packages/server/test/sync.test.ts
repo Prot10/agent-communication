@@ -3,6 +3,7 @@ import { after, before, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Message, SyncResponse } from "@agentlane/protocol";
 import { serve } from "@hono/node-server";
+import { stop } from "../src/stop.ts";
 import {
 	type Fixture,
 	type Signed,
@@ -10,6 +11,7 @@ import {
 	start,
 	type Team,
 	team,
+	until,
 } from "./helpers.ts";
 
 let server: Fixture;
@@ -364,24 +366,26 @@ test("a call whose client went away is dropped; stopping the server answers the 
 			body: JSON.stringify({ session: "bob", since: c.bob.cursor, hold: 20 }),
 			signal,
 		});
+	let stopped = false;
 	try {
 		const client = new AbortController();
 		const left = request(client.signal).catch((error) => error.name);
-		await sleep(300);
-		assert.equal(server.hub.waiting, 1);
+		await until(() => server.hub.waiting === 1);
 		client.abort();
 		assert.equal(await left, "AbortError");
-		await sleep(300);
-		assert.equal(server.hub.waiting, 0);
+		await until(() => server.hub.waiting === 0);
 
-		const started = Date.now();
 		const held = request();
-		await sleep(300);
-		server.hub.close();
-		assert.equal((await held).status, 200);
+		await until(() => server.hub.waiting === 1);
+		const started = Date.now();
+		stopped = true;
+		const stopping = stop(listener, server.hub);
+		const answer = await held;
+		assert.equal(answer.status, 200);
 		assert.ok(Date.now() - started < 3000);
-		server.hub.closed = false;
+		await stopping;
 	} finally {
-		listener.close();
+		if (!stopped) listener.close();
+		server.hub.closed = false;
 	}
 });
