@@ -69,7 +69,7 @@ Andrea, 6 Dec 2026, on a first panel that was one long list: too disorganised; i
 | Tasks | Work they accepted and tasks their chat holds | Yes |
 | Account | Name, server, machines, Unlink | No |
 
-A card opens with its topic's pill (`Space/topic` on the topic's colour), then what it is in bold ("Reply to review", "Work request", "Question"), its states as outlined pills, a dim line saying who, the text, and its presses. A draft is read first: Send, Edit, Discard; Edit opens the field with Save and Cancel, so what is sent is always what the card shows. A tab with nothing says what to do next. The Inbox opens with what it holds, by kind, when that is more than one thing; in the pane a message's words longer than four rows fold under More (`panel/fold.ts`), a draft never (issue 30). Not linked, linking and a server that does not answer are whole-pane states with no tabs.
+A card opens with its topic's pill (`Space/topic` on the topic's colour), then what it is in bold ("Reply to review", "Work request", "Question"), its states as outlined pills, a dim line saying who, the text, and its presses. A draft is read first: Send, Edit, Discard; Edit opens the field with Save and Cancel, so what is sent is always what the card shows. A tab with nothing says what to do next. The Inbox opens with what it holds, by kind, when that is more than one thing; in the pane a message's words longer than four rows fold under More (`panel/fold.ts`), a draft never (issue 30). The open tab's cards are the pane's one `overflowY: "scroll"` Box (`strip` in `panel/layout.ts`): add no second one. Not linked, linking and a server that does not answer are whole-pane states with no tabs.
 
 ### What the mod UI offers for this (declarations of 2.1.337, read 6 Dec 2026)
 
