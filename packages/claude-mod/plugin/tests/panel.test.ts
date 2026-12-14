@@ -392,7 +392,7 @@ test(
 );
 
 test(
-	"in a docked pane of 39 columns the tabs break where their names do, whichever is open",
+	"in a docked pane of 39 columns the tabs break where their names do, whichever is open, and a control stays beside what it acts on",
 	OPTIONS,
 	async ($, on) => {
 		const server = world(on);
@@ -441,6 +441,43 @@ test(
 					.map((button) => button.text),
 			).toEqual([name]);
 		}
+
+		// The mode is a select of short names, said in full under it.
+		await pane.press({ key: "tab-topics" });
+		const [mode] = await pane.findAll({ type: "Select" });
+		expect(
+			((mode?.props.options ?? []) as { label: string }[]).map(
+				(one) => one.label,
+			),
+		).toEqual(["Review", "Automatic", "Off"]);
+		expect(await shows(pane, "Review: you send each reply.")).toBe(true);
+		expect(await shows(pane, "Automatic: replies are sent at once.")).toBe(
+			true,
+		);
+
+		// Revoke stays on the line of the machine it revokes.
+		const phone = {
+			...DEVICE,
+			id: id(209),
+			name: "alices-phone",
+			is_current: false,
+		};
+		server.answer = ({ path }) =>
+			path === "/v1/me"
+				? { status: 200, body: { person: ALICE, devices: [DEVICE, phone] } }
+				: undefined;
+		await pane.press({ key: "tab-account" });
+		await pane.press({ key: "machines" });
+		const lines = (await pane.findAll({ type: "Box" })).filter(
+			(box) => box.props.flexWrap === "nowrap",
+		);
+		expect(lines.map((box) => box.text.includes("Revoke"))).toEqual([
+			false,
+			true,
+		]);
+		expect(lines[1]?.text.startsWith("alices-phone, last seen never")).toBe(
+			true,
+		);
 
 		// Wide enough, one row.
 		await pane.unmount();
