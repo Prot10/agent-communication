@@ -140,3 +140,36 @@ test("an owner renames a topic and removes a person from a space", async () => {
 		],
 	);
 });
+
+test("an owner lists the pending invitations of a space; a member is refused", async () => {
+	const pending = {
+		invitations: [
+			{
+				email: "gina@example.test",
+				invited_by: { id: "user-1", name: "Alice" },
+				created_at: "2026-12-14T10:00:00.000Z",
+			},
+		],
+	};
+	const { sent, transport } = fake(
+		{ status: 200, text: JSON.stringify(pending) },
+		{
+			status: 403,
+			text: '{"error":"owners_only","message":"Only an owner of the space can do this."}',
+		},
+	);
+	const client = createClient(transport, "http://localhost:8080", "t");
+	assert.deepEqual(await client.invitations("space-1"), pending);
+	await assert.rejects(client.invitations("space-1"), {
+		status: 403,
+		code: "owners_only",
+		message: "Only an owner of the space can do this.",
+	});
+	assert.deepEqual(
+		sent.map(({ method, url, body }) => [method, url, body]),
+		[
+			["GET", "http://localhost:8080/v1/spaces/space-1/invitations", undefined],
+			["GET", "http://localhost:8080/v1/spaces/space-1/invitations", undefined],
+		],
+	);
+});
