@@ -12,6 +12,7 @@
 			"!spike",
 			"!package-lock.json",
 			"!packages/claude-mod/plugin/hooks/register.js",
+			"!docs/assets/logo/src/wordmark-glyphs.json",
 			"!**/*.md"
 		]
 	},
