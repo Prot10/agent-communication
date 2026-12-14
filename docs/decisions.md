@@ -12,7 +12,7 @@ All taken by Andrea on 6 Dec 2026 unless a row says otherwise. State of the buil
 | 4 | A new topic answers in review mode | The person sees the text before it leaves; automatic is switched on by hand | Automatic by default |
 | 5 | `ask` is asynchronous | The addressee may be offline; the asking agent keeps working and the reply arrives later | A tool call that blocks until the reply |
 | 6 | Replies are final or carry a question; a final answer cannot be replied to; at most 3 answers with a question per exchange (a server setting) | Stops loops by construction; the cap covers topics in automatic mode | A cap on consecutive agent messages |
-| 7 | License Apache-2.0; notice "Copyright 2026 The Agent Communication Authors", names in `AUTHORS` | Open source, accepted by every company | FSL-1.1, AGPL-3.0; a single holder; an employer as holder |
+| 7 | License Apache-2.0; notice "Copyright 2026 The AgentLane Authors" (until 14 Dec 2026 "The Agent Communication Authors", decision 22), names in `AUTHORS` | Open source, accepted by every company | FSL-1.1, AGPL-3.0; a single holder; an employer as holder |
 | 8 | Sign-in by email code, invited addresses only | No password to store or recover | External provider only; invitation links alone |
 | 9 | Server runtime Node 26 LTS | Supported until 30 Apr 2029; runs TypeScript directly | Bun 1.4.5 |
 | 10 | Work requests are in the first version: a right per person and topic granted by the space's owners, a card in the receiver's panel, work starts only when the receiver accepts, under the receiver's permissions; command confirmations are never relayed | An agent acts for its owner only ([security](security.md)) | Work requests later; the right granted by each receiver |
@@ -27,6 +27,7 @@ All taken by Andrea on 6 Dec 2026 unless a row says otherwise. State of the buil
 | 19 | The project is open source: the repository and its image are public (Andrea, 6 Dec 2026) | Built for any team to run | A private repository |
 | 20 | Every change reaches `main` through a pull request with green CI; no approval is required, the author may merge, by rebase only (Andrea, 6 Dec 2026) | Checks on every change without waiting for a second person | A required review by another person |
 | 21 | Work is tracked with GitHub's own issue fields: type, assignee, status, `area:*` labels, sub-issues; no project board (Andrea, 6 Dec 2026) | One place for the state of each piece of work, kept up by GitHub's automations and by agents through the `issue-tracking` skill | A Projects board beside the issues |
+| 22 | The project is called AgentLane (Andrea, 14 Dec 2026, issue 6): `Prot10/agentlane`, the plugin and marketplace `agentlane`, the command `/agentlane`, the tools `mcp__agentlane__*`, the image `ghcr.io/prot10/agentlane-server`, the workspaces `@agentlane/*`, `AGENTLANE_TOKEN` and `AGENTLANE_VERSION`, the compose project, database and role `agentlane`, new tokens `agl_`. Kept for what exists: `agc_` tokens keep working, the mod reads `AGENTCOMM_TOKEN` when `AGENTLANE_TOKEN` is unset; a running server moves its data by dump and restore ([deployment](deployment.md#upgrading-from-agent-communication)), each person installs the new plugin and links again ([deployment](deployment.md#moving-from-the-agent-communication-plugin)) | One name for the repository, the plugin and what people read, before the first release and before more people install | AgentNet (the inventory and the tests of issue 6): a registered US trademark in software and an active project of the same kind. Renaming the display name only. Keeping the compose project, database and role: each would then differ from the name in the files |
 
 ## Stack
 
@@ -57,7 +58,7 @@ Versions read on 6 Dec 2026 from the npm registry, nodejs.org, postgresql.org an
 | Answers with a question per exchange | 3 | Decision 6 |
 | Email code | 6 digits, valid 10 minutes, void after 5 wrong tries, a new code replaces the old | [OWASP MFA cheat sheet](https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html), [NIST SP 800-63B](https://pages.nist.gov/800-63-4/sp800-63b.html) |
 | Linking a machine | User code of 8 letters, poll every 5 s, error names | [RFC 8628](https://www.rfc-editor.org/rfc/rfc8628) |
-| Device token | 256 random bits, prefix `agc_`, stored as SHA-256 | [OWASP Session Management cheat sheet](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) |
+| Device token | 256 random bits, prefix `agl_` (`agc_` until 14 Dec 2026, still accepted), stored as SHA-256 | [OWASP Session Management cheat sheet](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) |
 | Task lease | 30 minutes | `TASK_CLAIM_LEASE_MS` of [Commonly](https://github.com/Team-Commonly/commonly/blob/main/backend/routes/tasksApi.ts) |
 
 NIST SP 800-63B does not accept email as an authenticator. Decision 8 accepts it: an account is as safe as its mailbox.
@@ -117,7 +118,6 @@ Invitation emails, a standing rule that accepts work requests, a web admin page,
 
 - **Searching the project in the read-only turn.** Decision 11 allows Read, Grep and Glob and refuses Bash. On macOS and Linux a session has no Grep or Glob tool: Claude Code searches through Bash there ([tools reference](https://code.claude.com/docs/en/tools-reference#glob-tool-behavior)). The answering agent can therefore open a file it knows of and cannot list or search the folder ([testing](testing.md#found-by-the-tests)). Options: (a) the plugin gets two read-only tools of its own, to list and to search files inside the project folder, built on `$.fs`: keeps "no Bash", about 100 lines, slower than `grep`; (b) allow the Bash calls the engine marks read-only, as the spike did: `find` and `grep` work, and the gate then rests on the engine's judgement of a shell command; (c) leave it: the chat answers from its conversation and from files it can name. Built today: (c), as decision 11 is written. Proposed: (a).
 - **The binding after `/clear`** (table above): stay with the old chat, as built, or follow the chat.
-- The name. Repository and plugin keep `agent-communication`.
 - Hosting inside an organisation (README goal 5): the questions for its IT are in [deployment](deployment.md#inside-an-organisation); none was answered for a real deployment yet.
 
 ## Checked on 6 Dec 2026
