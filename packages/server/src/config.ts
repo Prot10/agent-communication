@@ -13,6 +13,8 @@ const Settings = z.object({
 	SMTP_URL: z.string().min(1),
 	SMTP_PASSWORD: z.string().optional(),
 	MAIL_FROM: z.string().min(1),
+	/** How to join, in the invitation email in place of the default steps; usually `JOINING_STEPS_FILE`. */
+	JOINING_STEPS: z.string().optional(),
 	/** Addresses that sign in without an invitation (decision 15). */
 	ADMIN_EMAILS: z
 		.string()

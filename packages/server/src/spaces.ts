@@ -18,6 +18,7 @@ import type { Hono } from "hono";
 import type { Sql } from "./db.ts";
 import { body, type Env, idParam, Refusal, type Server } from "./http.ts";
 import { wake } from "./hub.ts";
+import { invitationMail, sendInvitation } from "./invitations.ts";
 import {
 	messageColumns,
 	OPEN_WORK,
@@ -144,7 +145,10 @@ async function directory(
 	};
 }
 
-export function spaceRoutes(app: Hono<Env>, { sql }: Server): void {
+export function spaceRoutes(
+	app: Hono<Env>,
+	{ sql, config, mailer }: Server,
+): void {
 	app.get("/v1/directory", async (c) => c.json(await directory(sql, c.var.me)));
 
 	app.post("/v1/spaces", async (c) => {
@@ -159,22 +163,35 @@ export function spaceRoutes(app: Hono<Env>, { sql }: Server): void {
 		return c.json({ id } satisfies Created, 201);
 	});
 
+	// The invitation is stored before its email is sent, so a failed send loses
+	// nothing: the inviter is told, and inviting again sends it again.
 	app.post("/v1/spaces/:id/invitations", async (c) => {
 		const spaceId = idParam(c, "id");
 		const { email } = await body(c, InviteRequest);
-		await requireOwner(sql, spaceId, c.var.me.id);
-		const status = await sql.begin(async (tx) => {
+		const me = c.var.me;
+		await requireOwner(sql, spaceId, me.id);
+		const { status, space } = await sql.begin(async (tx) => {
+			const [{ name: space }] = await tx<
+				[{ name: string }]
+			>`select name from spaces where id = ${spaceId}`;
 			const [user] = await tx`select id from users where email = ${email}`;
 			if (user) {
 				await joinSpace(tx, spaceId, user.id, "member");
-				return "added" as const;
+				return { status: "added" as const, space };
 			}
 			await tx`
-				insert into invitations (space_id, email, invited_by) values (${spaceId}, ${email}, ${c.var.me.id})
+				insert into invitations (space_id, email, invited_by) values (${spaceId}, ${email}, ${me.id})
 				on conflict do nothing`;
-			return "invited" as const;
+			return { status: "invited" as const, space };
 		});
-		return c.json({ status } satisfies InviteResponse, 201);
+		const sent =
+			status === "invited"
+				? await sendInvitation(
+						mailer,
+						invitationMail(config, { email, space, by: me }),
+					)
+				: "none";
+		return c.json({ status, email: sent } satisfies InviteResponse, 201);
 	});
 
 	// Leaving the space takes the person out of its topics and drops their bindings (foreign keys).

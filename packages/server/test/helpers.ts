@@ -8,7 +8,7 @@ import { type Config, readConfig } from "../src/config.ts";
 import { connect, migrate, type Pool } from "../src/db.ts";
 import type { Env } from "../src/http.ts";
 import { Hub } from "../src/hub.ts";
-import type { Mail } from "../src/mail.ts";
+import type { Mail, Mailer } from "../src/mail.ts";
 
 const ADMIN_URL =
 	process.env.TEST_DATABASE_URL ??
@@ -68,10 +68,15 @@ export type Fixture = {
 
 export const ADMIN = "alice@example.test";
 
-/** A server copy; with `databaseUrl`, a second copy on the same database. */
+/**
+ * A server copy; with `databaseUrl`, a second copy on the same database.
+ * Every mail is kept in `mail`; with `mailer`, it is then handed to that one
+ * too (a real SMTP server, or one that is down).
+ */
 export async function start(
 	settings: Record<string, string> = {},
 	databaseUrl?: string,
+	mailer?: (config: Config) => Mailer,
 ): Promise<Fixture> {
 	const database = databaseUrl ? undefined : await createDatabase();
 	const url = databaseUrl ?? database?.url ?? "";
@@ -89,11 +94,17 @@ export async function start(
 	const hub = new Hub();
 	await hub.listen(sql);
 	const mail: Mail[] = [];
+	const onward = mailer?.(config);
 	const app = createApp({
 		sql,
 		config,
 		hub,
-		mailer: { send: async (message) => void mail.push(message) },
+		mailer: {
+			async send(message) {
+				mail.push(message);
+				await onward?.send(message);
+			},
+		},
 	});
 
 	const as =
