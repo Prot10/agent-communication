@@ -26,7 +26,8 @@ git push origin v0.1.0
 
 ## After
 
-- The package page shows the three tags for both platforms, and the image is public: the repository is open source.
+- The package page shows the three tags for both platforms: `docker buildx imagetools inspect ghcr.io/prot10/agentlane-server:<version>` lists `linux/amd64` and `linux/arm64` (and `unknown/unknown` entries: the build's attestations, which build-push-action adds by default).
+- The image is public: the repository is open source. `gh api /users/Prot10/packages/container/agentlane-server --jq .visibility`. GitHub's docs disagree on whether a package pushed from a public repository's workflow starts public (container registry page: "the default visibility is private"; Actions page: it "inherits the visibility ... of the repository"). If it says `private`, the owner changes it on the package page: Package settings, Danger Zone, Change visibility, Public, type the name; it cannot be made private again, and the four docs pages read on 14 Dec 2026 name no API for it.
 - On a machine that is not the build machine: `AGENTLANE_VERSION=<version> docker compose pull && docker compose up -d --wait`, then `curl <address>/healthz`.
 
 ## The Dockerfile
@@ -36,5 +37,9 @@ git push origin v0.1.0
 - Node runs the `.ts` sources: there is no build step, and `.dockerignore` lets in only the manifests, `packages/protocol` and `packages/server`.
 
 ## Lessons
+
+- 14 Dec 2026: `latest` is not in the workflow's tag list on purpose: docker/metadata-action adds it for `type=semver` tags by default (`flavor: latest=auto`), and lowercases the image name (`Prot10` → `prot10`). Both read in its v6.2.0 README and `src/meta.ts`.
+- 14 Dec 2026: before tagging, check that both bases still carry the current Node patch (nodejs.org/dist/index.json marks security releases): `docker run --rm gcr.io/distroless/nodejs26-debian13:nonroot@<digest> -e 'console.log(process.version)'`. Pull by digest: a local `:nonroot` tag can be days old. 0.1.0 moved to 26.15.0 for this.
+- 14 Dec 2026: the Dockerfile as committed, with `# syntax` and both digests, builds and passes `npm run test:container`; a `linux/amd64` build under emulation runs.
 
 - 6 Dec 2026: the image was built and tested without the `# syntax` line and the digests, because the machine had no DNS (`docs/testing.md`). The first build with them is the first CI run.

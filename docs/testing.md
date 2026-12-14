@@ -74,10 +74,11 @@ Left as they are, and listed in [decisions](decisions.md#chosen-while-building-t
 
 The Mac's DNS servers did not answer that day. The base images were fetched from the registries by hand and loaded, and the image was built from `packages/server/Dockerfile` without its `# syntax` line and its two digests; the headless sessions reached the model through a local forwarding proxy. The Dockerfile as committed, with the digests, was therefore not built.
 
+On 14 Dec 2026 (issue 8) it was: `docker build --no-cache` resolved the `docker/dockerfile:1` frontend and both bases by digest, on Node 26.15.0, and `npm run test:container` passed 2 of 2 with Docker Engine 28.3.2 on macOS (Apple silicon). A build for `linux/amd64` under emulation ran `node -v` as `v26.15.0 x64`; it was not run through the tests.
+
 ## Not tried
 
-- CI (`.github/workflows/ci.yml`) and the release workflow: the repository was not pushed.
-- `scripts/fetch-mod-types.sh` as a script. The file it names (tag `v2.1.337`) was fetched by hand, and `npm run check` passes on it.
+- The release workflow (`.github/workflows/release.yml`): no version tag has been pushed yet.
 - The pane, the band, the transcript cards and the toasts in the desktop app and in VS Code, the consent prompt, a press with the mouse (a button in the transcript is pressed by nothing else): an agent cannot look at Claude's own window, so what the desktop app draws is known from the declarations and from the test kit's desktop table, not from the screen. `claude plugin test` fires the presses on the mod's own tree, not on a screen.
 - The pane at about 370 px in the desktop app (issue 31): whether the tabs keep one row or break at the same place whichever is open, the underline of the open tab, Unbind beside the mode's select, the select's label whole, Revoke beside its machine. `bodyColumns` there counts cells of the code font while the tabs are in the app's own font, so each row of the strip may still wrap. Windows, WSL and VS Code were not tried either.
 - The cards of issue 27 (a colleague's reply whole in the `ask` card, a colleague's question above the `reply` card) in the desktop app: looked at in a terminal only.
