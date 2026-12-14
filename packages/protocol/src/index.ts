@@ -123,6 +123,23 @@ export const InviteResponse = z.object({
 });
 export type InviteResponse = z.infer<typeof InviteResponse>;
 
+/**
+ * An address invited to a space that has not signed in yet. The first sign-in
+ * ends it: the person then is a member, listed in the directory.
+ */
+export const Invitation = z.object({
+	email: z.string(),
+	invited_by: Ref,
+	created_at: z.iso.datetime(),
+});
+export type Invitation = z.infer<typeof Invitation>;
+
+/** A space's pending invitations, oldest first. Owners only. */
+export const InvitationsResponse = z.object({
+	invitations: z.array(Invitation),
+});
+export type InvitationsResponse = z.infer<typeof InvitationsResponse>;
+
 export const Created = z.object({ id: Id });
 export type Created = z.infer<typeof Created>;
 

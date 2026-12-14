@@ -5,6 +5,7 @@ import {
 	CreateSpaceRequest,
 	CreateTopicRequest,
 	type DirectoryResponse,
+	type InvitationsResponse,
 	InviteRequest,
 	type InviteResponse,
 	MyTopicRequest,
@@ -194,6 +195,24 @@ export function spaceRoutes(app: Hono<Env>, { sql }: Server): void {
 			await tx`delete from space_members where space_id = ${spaceId} and user_id = ${userId}`;
 		});
 		return c.body(null, 204);
+	});
+
+	// Only the addresses that have not signed in: the first sign-in deletes the row (auth.ts).
+	app.get("/v1/spaces/:id/invitations", async (c) => {
+		const spaceId = idParam(c, "id");
+		await requireOwner(sql, spaceId, c.var.me.id);
+		const rows = await sql`
+			select i.email, i.created_at, u.id as inviter_id, u.name as inviter_name
+			from invitations i join users u on u.id = i.invited_by
+			where i.space_id = ${spaceId}
+			order by i.created_at, i.email`;
+		return c.json({
+			invitations: rows.map((row) => ({
+				email: row.email,
+				invited_by: { id: row.inviter_id, name: row.inviter_name },
+				created_at: row.created_at.toISOString(),
+			})),
+		} satisfies InvitationsResponse);
 	});
 
 	app.post("/v1/spaces/:id/topics", async (c) => {

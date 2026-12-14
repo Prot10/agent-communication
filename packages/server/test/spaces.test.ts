@@ -70,6 +70,56 @@ test("only an owner invites, and an address that has an account is added at once
 	);
 });
 
+test("an owner lists the addresses invited that have not signed in yet; nobody else does", async () => {
+	const space: string = (
+		await t.alice.call("POST", "/v1/spaces", { name: "Invites" })
+	).body.id;
+	const path = `/v1/spaces/${space}/invitations`;
+	const empty = await t.alice.call("GET", path);
+	assert.deepEqual([empty.status, empty.body], [200, { invitations: [] }]);
+	for (const email of ["Gina@Example.test", "hal@example.test"])
+		await t.alice.call("POST", path, { email });
+	// Bob had an account: he is a member at once, not an invitation.
+	await t.alice.call("POST", path, { email: "bob@example.test" });
+	const listed = await t.alice.call("GET", path);
+	assert.equal(listed.status, 200);
+	assert.deepEqual(
+		listed.body.invitations.map(
+			(one: { email: string; invited_by: { id: string; name: string } }) => [
+				one.email,
+				one.invited_by,
+			],
+		),
+		[
+			["gina@example.test", { id: t.alice.id, name: "Alice" }],
+			["hal@example.test", { id: t.alice.id, name: "Alice" }],
+		],
+	);
+	for (const one of listed.body.invitations)
+		assert.ok(Date.now() - Date.parse(one.created_at) < 60_000);
+
+	const member = await t.bob.call("GET", path);
+	assert.deepEqual([member.status, member.body.error], [403, "owners_only"]);
+	// A space someone is not in does not exist for them.
+	const outside = await t.carol.call("GET", path);
+	assert.deepEqual([outside.status, outside.body.error], [404, "not_found"]);
+	assert.equal((await server.as()("GET", path)).status, 401);
+
+	await server.signIn("gina@example.test", "Gina");
+	assert.deepEqual(
+		(await t.alice.call("GET", path)).body.invitations.map(
+			(one: { email: string }) => one.email,
+		),
+		["hal@example.test"],
+	);
+	assert.deepEqual(
+		(await directory(t.alice)).spaces
+			.find((one) => one.id === space)
+			?.members.map((one) => one.name),
+		["Alice", "Bob", "Gina"],
+	);
+});
+
 test("a topic of named members is hidden from the others, except the space's owners", async () => {
 	const created = await t.bob.call("POST", `/v1/spaces/${t.space}/topics`, {
 		name: "pairing",
