@@ -419,7 +419,7 @@ test(
 						names.some((name) => box.text.startsWith(name)),
 				)
 				.map((box) => names.filter((name) => box.text.includes(name)));
-			const open = (await texts(drawing, "inverse", true)).map((t) => t.text);
+			const open = (await texts(drawing, "underline", true)).map((t) => t.text);
 			return { rows, open };
 		};
 		// "Inbox 3 Waiting 2 Topics Tasks 2 Account" is 40 cells: Account

@@ -103,8 +103,8 @@ export function layout(
 	return {
 		/**
 		 * The pane's tabs. Every one is a bare label of the same chrome, so the
-		 * open one is no wider than the others: the terminal inverts its name,
-		 * the desktop underlines it; the others are dim. Rows are cut by the
+		 * open one is no wider than the others: it is underlined, and bold on the
+		 * terminal, whose focus is an inverted name; the others are dim. Rows are cut by the
 		 * labels' widths in `columns`, then each may still wrap where a surface
 		 * draws wider than its cells.
 		 */
@@ -125,9 +125,8 @@ export function layout(
 										onPress,
 										children: [
 											Text({
-												...(isTerminal
-													? { inverse: true }
-													: { underline: true }),
+												underline: true,
+												...(isTerminal ? { bold: true } : {}),
 												children: [label],
 											}),
 										],
