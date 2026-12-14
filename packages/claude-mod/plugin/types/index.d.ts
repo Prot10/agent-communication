@@ -10,6 +10,8 @@ declare module "claude-code" {
 			tab: "inbox" | "waiting" | "topics" | "tasks" | "account";
 			/** Whether the Account tab shows the list of the person's machines. */
 			machines: boolean;
+			/** The topic whose history the pane shows instead of its tabs, by state or the messages in order. */
+			history: { topic: string; view: "state" | "messages" } | null;
 		};
 	}
 }

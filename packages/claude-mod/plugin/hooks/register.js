@@ -1119,6 +1119,31 @@ async function serve($, chat, name, input, question) {
 	}
 }
 const fullName = (spec) => `mcp__${PLUGIN}__${spec.name}`;
+// src/panel/history.ts
+/** Where the host keeps the topic whose history the pane shows, and how: by state, or the messages in order. */
+const HISTORY = {
+	plugin: "agent-communication",
+	key: "history"
+};
+/** What each chat's open history holds. */
+const loaded = /* @__PURE__ */ new Map();
+/** Opens a topic's history in the pane, by state. */
+async function openHistory($, chat, topicId) {
+	loaded.delete(chat);
+	await $.state.set(HISTORY, {
+		topic: topicId,
+		view: "state"
+	});
+}
+/** The "History" press of a topic's card. */
+function historyEntry($, chat, kit, topic) {
+	return kit.Button({
+		key: `history-${topic.id}`,
+		label: "History",
+		onPress: () => openHistory($, chat, topic.id)
+	});
+}
+"Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 // src/panel/topics.ts
 const MODES = [
 	{
@@ -1151,7 +1176,8 @@ function noSpaceActions($, kit) {
 }
 /** Presses on a topic, in a row at the foot of its card, whether the person is a member of the topic or not. */
 function topicActions($, kit, _space, topic) {
-	return [editButton($, kit, topic)];
+	const isMember = topic.members.some((member) => member.id === kit.chat.directory?.me.id);
+	return [editButton($, kit, topic), isMember && historyEntry($, kit.chat, kit, topic)];
 }
 /** The presses an extension point gave, in a row; nothing when it gave none. */
 const actions = (kit, all) => {
