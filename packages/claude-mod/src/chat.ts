@@ -40,6 +40,8 @@ export type Chat = {
 	client?: Client;
 	directory?: DirectoryResponse;
 	drafts: Draft[];
+	/** The colleagues' messages that reached this chat as a turn, by number: the transcript's cards show them whole. */
+	arrived: Message[];
 	loop?: SyncLoop;
 	/** Turn items handed to the queue, so one the server repeats is not delivered twice. */
 	handled: Set<number>;
@@ -64,6 +66,7 @@ export async function chatOf($: $): Promise<Chat> {
 		chat = {
 			session,
 			drafts: [],
+			arrived: [],
 			handled: new Set(),
 			queue: Promise.resolve(),
 		};
