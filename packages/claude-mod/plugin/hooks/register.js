@@ -1393,12 +1393,17 @@ const transport = ($) => async (url, init) => {
 const clientFor = ($, serverUrl, token) => createClient(transport($), serverUrl, token);
 const storeToken = ($, token) => $.store.set(TOKEN_KEY, token);
 const forgetToken = ($) => $.store.delete(TOKEN_KEY);
-/** Where a message that reached the chat as a turn is kept, so its card still shows it after a restart. */
+/**
+* Where a message that reached the chat as a turn is kept, so its card still
+* shows it after a restart: under the person it reached, since numbers are
+* a server's and chats of other servers share the store.
+*/
 const ARRIVED = "message:";
+const arrivedKey = (message) => `${ARRIVED}${message.addressee?.id ?? "none"}:${message.seq}`;
 /** Adds messages to what the chat holds, each once, in the order of their numbers. */
 const adding = (chat, messages) => {
-	const known = new Set(chat.arrived.map((one) => one.seq));
-	chat.arrived = [...chat.arrived, ...messages.filter((one) => !known.has(one.seq))].sort((a, b) => a.seq - b.seq);
+	const known = new Set(chat.arrived.map(arrivedKey));
+	chat.arrived = [...chat.arrived, ...messages.filter((one) => !known.has(arrivedKey(one)))].sort((a, b) => a.seq - b.seq);
 };
 /** Reads back the messages kept by any chat of this person. */
 async function recall($, chat) {
@@ -1414,7 +1419,7 @@ async function recall($, chat) {
 async function keep($, chat, message) {
 	adding(chat, [message]);
 	redraw($);
-	await $.store.set(`${ARRIVED}${message.seq}`, message);
+	await $.store.set(arrivedKey(message), message);
 }
 /**
 * Starts the chat's loop if the machine is linked and none runs. `ended` is
@@ -2346,6 +2351,7 @@ function toolRow($, e, chat) {
 	const kit = cards($, e, chat);
 	const { Box, review, pill, dim, tagOf } = kit;
 	const me = directory.me.id;
+	const arrived = chat.arrived.filter((one) => one.addressee?.id === me);
 	const row = (...children) => {
 		const column = Box({
 			flexDirection: "column",
@@ -2362,7 +2368,7 @@ function toolRow($, e, chat) {
 		const seq = input.to_message;
 		const draft = chat.drafts.find((one) => one.seq === seq);
 		const status = draft ? void 0 : e.props.isRunning ? dim(`Writing the reply to message #${seq}`) : dim(directory.owed.some((one) => one.seq === seq) ? `The reply drafted to message #${seq} was discarded.` : `Reply to message #${seq} sent.`);
-		const asked = chat.arrived.find((one) => one.seq === seq) ?? directory.owed.find((one) => one.seq === seq);
+		const asked = arrived.find((one) => one.seq === seq) ?? directory.owed.find((one) => one.seq === seq);
 		return row(asked && exchangeCard(kit, {
 			tag: tagOf(asked.topic),
 			kind: KIND[asked.kind],
@@ -2382,7 +2388,7 @@ function toolRow($, e, chat) {
 		states: [seq === void 0 ? dim("Sending") : waits?.work_state ? pill(waits.work_state, "inactive") : waits ? pill("Waiting", "warning") : asksBack ? pill("Asked back", "warning") : pill(isWork ? "Closed" : "Answered", "success")],
 		byline: `To ${asked?.to.name ?? text(input.to)}${seq === void 0 ? "" : ` (#${seq})`}`,
 		text: text(input.text)
-	}, seq === void 0 ? [] : chat.arrived.filter((one) => one.exchange === seq && one.seq !== seq), me));
+	}, seq === void 0 ? [] : arrived.filter((one) => one.exchange === seq && one.seq !== seq), me));
 }
 /** Nothing under a call drawn as a card, which says what its result does; undefined for any other result. */
 function resultRow($, e, chat) {
