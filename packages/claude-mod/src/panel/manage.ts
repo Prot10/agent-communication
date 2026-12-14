@@ -23,7 +23,7 @@ import {
 	refresh,
 } from "../chat.ts";
 import { cards } from "../panel.ts";
-import { bindChat, listed } from "../tools.ts";
+import { bindChat, invited, listed } from "../tools.ts";
 import { when } from "./history.ts";
 import { hintColumns, rowsFor } from "./layout.ts";
 import type { TopicsKit } from "./topics.ts";
@@ -425,14 +425,12 @@ export function managePane(
 				act($, chat, async (o) => {
 					const email = value(o, "invite-email").trim();
 					if (!email) throw new Error("Type an email address first.");
-					const { status } = await client.invite(space.id, email);
+					const answer = await client.invite(space.id, email);
 					// Read again: the address is pending now, or a member.
 					o.pending = undefined;
 					o.typed.delete("invite-email");
 					o.round += 1;
-					return status === "added"
-						? `${email} had an account: they are now a member of "${space.name}".`
-						: `${email} may now sign in to ${serverUrl}, and joins "${space.name}" at the first sign-in. No email was sent: tell them the address.`;
+					return invited(email, space.name, answer, serverUrl);
 				});
 			const owners = space.members.filter((one) => one.role === "owner");
 			const members = space.members.filter((one) => one.role !== "owner");
@@ -448,7 +446,7 @@ export function managePane(
 				}),
 				effect(
 					email
-						? `Lets ${email} sign in and join "${space.name}". No email is sent: give them the address ${serverUrl}.`
+						? `Lets ${email} sign in and join "${space.name}", and emails them how to join ${serverUrl}.`
 						: `Type the address of a person to invite to "${space.name}".`,
 				),
 				buttons(

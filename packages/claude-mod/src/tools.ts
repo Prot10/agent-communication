@@ -5,6 +5,7 @@
 import { findMember, findTopic, NotFound } from "@agentlane/client-core";
 import type {
 	Decision,
+	InviteResponse,
 	Message,
 	PostMessageRequest,
 	Task,
@@ -275,6 +276,24 @@ export async function bindChat(
 
 const bind: Handler = ($, chat, input) => bindChat($, chat, text(input.topic));
 
+/**
+ * What an invitation did, for the agent and for the panel, which knows the
+ * server's address. A failed email leaves the invitation in place.
+ */
+export function invited(
+	email: string,
+	space: string,
+	answer: InviteResponse,
+	serverUrl?: string,
+): string {
+	if (answer.status === "added")
+		return `${email} had an account and is now a member of "${space}".`;
+	const may = `${email} may now sign in${serverUrl ? ` to ${serverUrl}` : ""} and joins "${space}" at the first sign-in.`;
+	return answer.email === "sent"
+		? `${may} An email with how to join was sent to them.`
+		: `${may} The email with how to join could not be sent: the server's mail failed. The invitation stands: tell them ${serverUrl ? `the address ${serverUrl}` : "the server's address"} yourself, or invite them again later to send the email again.`;
+}
+
 const manage: Handler = async ($, chat, input) => {
 	const { client, directory } = await directoryOf($, chat);
 	const space = () => {
@@ -311,10 +330,8 @@ const manage: Handler = async ($, chat, input) => {
 				))
 			)
 				return NOT_CONFIRMED;
-			const { status } = await client.invite(target.id, text(input.email));
-			return status === "added"
-				? `${text(input.email)} had an account and is now a member of "${target.name}".`
-				: `${text(input.email)} may now sign in and will be a member of "${target.name}". No email is sent: tell them the server's address.`;
+			const answer = await client.invite(target.id, text(input.email));
+			return invited(text(input.email), target.name, answer);
 		}
 		case "create_topic": {
 			const target = space();
