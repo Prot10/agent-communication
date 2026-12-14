@@ -1,9 +1,9 @@
 ---
-name: agentcomm-setup
-description: Set up a checkout of Agent Communication to work on it - Node 26, dependencies, the mod API's type declarations, PostgreSQL and Mailpit, running the server and the mod from the checkout. Use when starting work in this repository on a new machine, when `npm run check` cannot find `claude-code`, or when the tests cannot reach PostgreSQL or Mailpit.
+name: agentlane-setup
+description: Set up a checkout of AgentLane to work on it - Node 26, dependencies, the mod API's type declarations, PostgreSQL and Mailpit, running the server and the mod from the checkout. Use when starting work in this repository on a new machine, when `npm run check` cannot find `claude-code`, or when the tests cannot reach PostgreSQL or Mailpit.
 ---
 
-# Set up Agent Communication for development
+# Set up AgentLane for development
 
 Full reference: `docs/development.md`. Decisions and their reasons: `docs/decisions.md`.
 
@@ -27,4 +27,4 @@ Full reference: `docs/development.md`. Decisions and their reasons: `docs/decisi
 - 14 Dec 2026: a server from the checkout listens on `PORT` (8080 by default); `PUBLIC_URL` only names the address it writes in links. A second server beside another session's needs both, and a database of its own (`create database …` in the dev PostgreSQL).
 - 6 Dec 2026: `npx -y @anthropic-ai/claude-code@2.1.337` hangs with no network even when the package is in the npm cache. Use `node_modules/.bin/claude`.
 - 6 Dec 2026: Biome rewrites `package-lock.json` if it is not excluded (`biome.json` excludes it). npm writes the lockfile with the indentation of `package.json`.
-- 6 Dec 2026: other projects' containers run on the same Docker Desktop. Never restart Docker to fix this project; its compose projects are `agentcomm-dev`, `agentcomm-test` and `agentcomm`.
+- 6 Dec 2026: other projects' containers run on the same Docker Desktop. Never restart Docker to fix this project; its compose projects are `agentlane-dev`, `agentlane-test` and `agentlane`.

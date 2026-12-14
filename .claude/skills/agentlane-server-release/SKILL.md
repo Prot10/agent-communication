@@ -1,11 +1,11 @@
 ---
-name: agentcomm-server-release
-description: Release the server of Agent Communication - the checks before a version tag, the tag that publishes the container image to GHCR, the migration rules that keep an upgrade safe, and what to verify after. Use when asked to release, tag, publish or upgrade the server, or when changing the Dockerfile, compose.yaml or a migration.
+name: agentlane-server-release
+description: Release the server of AgentLane - the checks before a version tag, the tag that publishes the container image to GHCR, the migration rules that keep an upgrade safe, and what to verify after. Use when asked to release, tag, publish or upgrade the server, or when changing the Dockerfile, compose.yaml or a migration.
 ---
 
 # Releasing the server
 
-A tag `v<major>.<minor>.<patch>` makes `.github/workflows/release.yml` build `packages/server/Dockerfile` for amd64 and arm64 and push `ghcr.io/prot10/agent-communication-server` as `<version>`, `<major>.<minor>` and `latest`. As of 6 Dec 2026 the workflow has never run: on its first run, read its log to the end and correct this file.
+A tag `v<major>.<minor>.<patch>` makes `.github/workflows/release.yml` build `packages/server/Dockerfile` for amd64 and arm64 and push `ghcr.io/prot10/agentlane-server` as `<version>`, `<major>.<minor>` and `latest`. As of 6 Dec 2026 the workflow has never run: on its first run, read its log to the end and correct this file.
 
 Pushing and tagging publish. Do neither unless the owner asked for this release.
 
@@ -27,7 +27,7 @@ git push origin v0.1.0
 ## After
 
 - The package page shows the three tags for both platforms, and the image is public: the repository is open source.
-- On a machine that is not the build machine: `AGENTCOMM_VERSION=<version> docker compose pull && docker compose up -d --wait`, then `curl <address>/healthz`.
+- On a machine that is not the build machine: `AGENTLANE_VERSION=<version> docker compose pull && docker compose up -d --wait`, then `curl <address>/healthz`.
 
 ## The Dockerfile
 

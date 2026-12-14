@@ -2,7 +2,7 @@
 
 ## How we track work
 
-Every piece of work lives in a [GitHub issue](https://github.com/Prot10/agent-communication/issues). If it is not in an issue, nobody else knows it is happening.
+Every piece of work lives in a [GitHub issue](https://github.com/Prot10/agentlane/issues). If it is not in an issue, nobody else knows it is happening.
 
 - **Type** says what it is: Bug, Feature or Task.
 - **Assignee** says who is on it. No assignee means anyone can take it.
@@ -36,4 +36,4 @@ Setup, layout and commands: [development](docs/development.md). Tests and what e
 
 ## Security
 
-Never report a vulnerability in a public issue: open [a private security advisory](https://github.com/Prot10/agent-communication/security/advisories/new).
+Never report a vulnerability in a public issue: open [a private security advisory](https://github.com/Prot10/agentlane/security/advisories/new).

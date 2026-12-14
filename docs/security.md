@@ -13,7 +13,7 @@ Status on 6 Dec 2026: built. The rules are tested on the server and in the mod (
 - Sign-in with a code sent by email; no password is stored. NIST SP 800-63B does not accept email as an authenticator; this design does, knowingly.
 - Only invited addresses can register. The server settings name the admin addresses that need no invitation; a space's owners invite the others.
 - Linking the mod: the panel shows a code and a link; in the browser the person types that code, their address and the code mailed to it, which approves that machine ([RFC 8628](https://www.rfc-editor.org/rfc/rfc8628)). The mod gets a token tied to the device, kept in the mod's store (a file of mode 600) and revocable from the panel. The server stores its SHA-256 only.
-- A headless session takes its token from `AGENTCOMM_TOKEN` instead, as `gh` does with `GH_TOKEN`.
+- A headless session takes its token from `AGENTLANE_TOKEN` instead, as `gh` does with `GH_TOKEN`.
 - An account is as safe as its mailbox. Company single sign-on can be added later.
 
 ## Answering a question
