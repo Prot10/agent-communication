@@ -1269,10 +1269,12 @@ function layout({ Box, Text, Button, Select }, isTerminal, columns) {
 }
 /**
 * The strip of tabs, then the open tab's cards. A count beside a name is of
-* what is pending, not of what merely exists.
+* what is pending, not of what merely exists. The cards are the part that
+* scrolls: on the terminal the strip stays on top and the engine counts the
+* rows cut above and below (`overflowY`); other surfaces scroll it all.
 */
 async function strip($, kit, all) {
-	const { tabStrip, line } = kit;
+	const { Box, tabStrip, line } = kit;
 	/** A tab's cards, or what it says when it holds none. */
 	const orSay = (one) => one.cards.length > 0 || one.empty === void 0 ? one.cards : [line(one.empty)];
 	const open = (await $.state.get(TAB)).value ?? "inbox";
@@ -1282,7 +1284,12 @@ async function strip($, kit, all) {
 		label: n ? `${name} ${n}` : name,
 		isOpen: id === open,
 		onPress: () => $.state.set(TAB, id)
-	}))), ...shown ? orSay(shown) : []];
+	}))), Box({
+		flexDirection: "column",
+		gap: "md",
+		overflowY: "scroll",
+		children: shown ? orSay(shown) : []
+	})];
 }
 // src/panel/history.ts
 /** Where the host keeps the topic whose history the pane shows, and how: by state, or the messages in order. */
