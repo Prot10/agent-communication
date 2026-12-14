@@ -839,7 +839,8 @@ async function historyView($, chat, directory, kit) {
 		kind: draftKind(draft),
 		states: [draft.by === "person" && pill("Edited by you", "inactive")],
 		byline: addressed(draft),
-		text: draft.text
+		text: draft.text,
+		isWhole: true
 	})), ...view.waitsOnMe.filter((message) => !drafts.some((draft) => draft.seq === message.seq)).map((message) => one(message, message.kind === "work_request" ? "Work request" : message.kind === "answer_question" ? "Question back" : "Question", [message.work_state && pill(message.work_state, "inactive")]))];
 	const bar = row(Button({
 		key: "history-back",
@@ -863,21 +864,22 @@ async function historyView($, chat, directory, kit) {
 		head,
 		Progress({ label: `Reading the history of ${topic.name}` })
 	];
-	const loadedSeqs = data.messages.map((message) => message.seq);
+	const paged = data.older === void 0 ? view.timeline : view.timeline.filter((message) => message.seq >= (data.older ?? 0));
+	const loadedSeqs = (byState ? view.timeline : paged).map((message) => message.seq);
 	const foot = column("sm", [data.older !== void 0 ? row(Button({
 		key: "history-older",
 		label: data.isLoading ? "Reading…" : "Older messages",
 		onPress: () => data.isLoading || data.older === void 0 ? void 0 : load($, chat, topic.id, data.older)
 	})) : loadedSeqs.length > 0 && dim("From the topic's first message."), loadedSeqs.length > 0 && dim(`${loadedSeqs.length} messages read, #${Math.min(...loadedSeqs)} to #${Math.max(...loadedSeqs)}.`)]);
 	if (!byState) {
-		const lines = view.timeline.map((message) => one(message, kindOf(message), []));
+		const lines = paged.map((message) => one(message, kindOf(message), []));
 		return [
 			bar,
 			head,
 			...notice,
+			foot,
 			dim("Oldest first."),
-			...lines.length > 0 ? lines : [line("No message in this topic yet.")],
-			foot
+			...lines.length > 0 ? lines : [line("No message in this topic yet.")]
 		];
 	}
 	const sections = [
