@@ -14,7 +14,7 @@ import {
 	DeviceTokenRequest,
 	type DeviceTokenResponse,
 	type MeResponse,
-} from "@agentcomm/protocol";
+} from "@agentlane/protocol";
 import { getConnInfo } from "@hono/node-server/conninfo";
 import type { Context, Hono, MiddlewareHandler } from "hono";
 import { html } from "hono/html";
@@ -27,7 +27,8 @@ import { joinSpace } from "./spaces.ts";
 /** RFC 8628, section 6.1: 20 consonants, no vowels, so no words. */
 const USER_CODE_ALPHABET = "BCDFGHJKLMNPQRSTVWXZ";
 const USER_CODE_LENGTH = 8;
-const TOKEN_PREFIX = "agc_";
+/** New tokens; those issued as `agc_` before the rename still work: a token is found by its hash. */
+const TOKEN_PREFIX = "agl_";
 
 export const hash = (secret: string): Buffer =>
 	createHash("sha256").update(secret).digest();
@@ -110,7 +111,7 @@ function page(
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title} · Agent Communication</title>
+<title>${title} · AgentLane</title>
 <style>
 body { font: 16px/1.5 system-ui, sans-serif; max-width: 26rem; margin: 4rem auto; padding: 0 1rem; }
 label { display: block; margin-top: 1rem; }
@@ -278,7 +279,7 @@ export function linkRoutes(app: Hono<Env>, server: Server): void {
 				void mailer
 					.send({
 						to: email,
-						subject: `${code} is your Agent Communication sign-in code`,
+						subject: `${code} is your AgentLane sign-in code`,
 						text: `Your sign-in code is ${code}. It is valid for ${LIMITS.codeMinutes} minutes.\n\nIt links the machine "${grant.device_name}" to your account on ${config.PUBLIC_URL}. If you did not ask for it, ignore this message.\n`,
 					})
 					.catch((error) => console.error("mail not sent:", error));
