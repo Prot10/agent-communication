@@ -7,10 +7,14 @@ import type { $, Chat } from "../chat.ts";
 import { type Kit, press } from "../panel.ts";
 import { bindChat, exposure, listed } from "../tools.ts";
 
-const MODES: { value: Mode; label: string }[] = [
-	{ value: "review", label: "Review: you send each reply" },
-	{ value: "automatic", label: "Automatic: replies are sent at once" },
-	{ value: "off", label: "Off: takes no questions" },
+const MODES: { value: Mode; label: string; hint: string }[] = [
+	{ value: "review", label: "Review", hint: "Review: you send each reply." },
+	{
+		value: "automatic",
+		label: "Automatic",
+		hint: "Automatic: replies are sent at once.",
+	},
+	{ value: "off", label: "Off", hint: "Off: takes no questions." },
 ];
 
 export async function topicCards(
@@ -20,7 +24,7 @@ export async function topicCards(
 	directory: DirectoryResponse,
 	kit: Kit,
 ): Promise<RenderChildren[]> {
-	const { Button, Select, dim, row, pill, line, card, tagOf, answers } = kit;
+	const { Button, choice, dim, pill, line, card, tagOf, answers } = kit;
 	const folder = await $.session.root();
 	return directory.spaces
 		.flatMap((space) => space.topics)
@@ -43,15 +47,15 @@ export async function topicCards(
 				.filter((member) => member !== mine)
 				.map((member) => member.name);
 			const place = answers(topic.id);
-			const mode = Select({
+			const mode = {
 				key: `mode-${topic.id}`,
 				value: mine.mode,
 				options: MODES,
-				onSelect: (picked) =>
+				onSelect: (picked: string) =>
 					void press($, chat, () =>
 						client.setMine(topic.id, { mode: picked as Mode }),
 					)(),
-			});
+			};
 			return {
 				rank: place === "here" ? 0 : place === "elsewhere" ? 1 : 2,
 				card: card(
@@ -77,7 +81,8 @@ export async function topicCards(
 									? "Switched off: questions to you in this topic are refused."
 									: exposure(others, folder),
 							),
-						row(
+						choice(
+							mode,
 							place === "here"
 								? Button({
 										key: `unbind-${topic.id}`,
@@ -89,7 +94,6 @@ export async function topicCards(
 										label: "Bind this chat",
 										onPress: press($, chat, () => bindChat($, chat, topic.id)),
 									}),
-							mode,
 						),
 					],
 				),

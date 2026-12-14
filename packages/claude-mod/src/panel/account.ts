@@ -14,7 +14,7 @@ export function accountCards(
 	serverUrl: string,
 	kit: Kit,
 ): RenderChildren[] {
-	const { Text, Button, column, dim, row } = kit;
+	const { Text, Button, column, dim, row, beside } = kit;
 	const devices = machines.get(chat);
 	return [
 		column("sm", [
@@ -38,7 +38,7 @@ export function accountCards(
 			}),
 		),
 		...(devices ?? []).map((device) =>
-			row(
+			beside(
 				dim(
 					`${device.name}${device.is_current ? " (this machine)" : ""}, last seen ${device.last_seen_at?.slice(0, 10) ?? "never"}`,
 				),

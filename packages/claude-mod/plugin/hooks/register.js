@@ -310,7 +310,7 @@ async function refusal($, gate, call) {
 }
 // src/panel/account.ts
 function accountCards($, chat, client, directory, serverUrl, kit) {
-	const { Text, Button, column, dim, row } = kit;
+	const { Text, Button, column, dim, row, beside } = kit;
 	const devices = machines.get(chat);
 	return [
 		column("sm", [Text({
@@ -326,7 +326,7 @@ function accountCards($, chat, client, directory, serverUrl, kit) {
 			label: "Unlink this machine",
 			onPress: press($, chat, () => unlink($, chat))
 		})),
-		...(devices ?? []).map((device) => row(dim(`${device.name}${device.is_current ? " (this machine)" : ""}, last seen ${device.last_seen_at?.slice(0, 10) ?? "never"}`), !device.is_current && Button({
+		...(devices ?? []).map((device) => beside(dim(`${device.name}${device.is_current ? " (this machine)" : ""}, last seen ${device.last_seen_at?.slice(0, 10) ?? "never"}`), !device.is_current && Button({
 			key: `revoke-${device.id}`,
 			label: "Revoke",
 			onPress: press($, chat, async () => {
@@ -1083,19 +1083,22 @@ const fullName = (spec) => `mcp__${PLUGIN}__${spec.name}`;
 const MODES = [
 	{
 		value: "review",
-		label: "Review: you send each reply"
+		label: "Review",
+		hint: "Review: you send each reply."
 	},
 	{
 		value: "automatic",
-		label: "Automatic: replies are sent at once"
+		label: "Automatic",
+		hint: "Automatic: replies are sent at once."
 	},
 	{
 		value: "off",
-		label: "Off: takes no questions"
+		label: "Off",
+		hint: "Off: takes no questions."
 	}
 ];
 async function topicCards($, chat, client, directory, kit) {
-	const { Button, Select, dim, row, pill, line, card, tagOf, answers } = kit;
+	const { Button, choice, dim, pill, line, card, tagOf, answers } = kit;
 	const folder = await $.session.root();
 	return directory.spaces.flatMap((space) => space.topics).map((topic) => {
 		const tag = tagOf(topic);
@@ -1106,12 +1109,12 @@ async function topicCards($, chat, client, directory, kit) {
 		};
 		const others = topic.members.filter((member) => member !== mine).map((member) => member.name);
 		const place = answers(topic.id);
-		const mode = Select({
+		const mode = {
 			key: `mode-${topic.id}`,
 			value: mine.mode,
 			options: MODES,
 			onSelect: (picked) => void press($, chat, () => client.setMine(topic.id, { mode: picked }))()
-		});
+		};
 		return {
 			rank: place === "here" ? 0 : place === "elsewhere" ? 1 : 2,
 			card: card(tag, "", [
@@ -1126,7 +1129,7 @@ async function topicCards($, chat, client, directory, kit) {
 				topic.description !== "" && line(topic.description),
 				place !== "here" && others.length > 0 && dim(`With ${listed(others)}.`),
 				place === "here" && dim(mine.mode === "off" ? "Switched off: questions to you in this topic are refused." : exposure(others, folder)),
-				row(place === "here" ? Button({
+				choice(mode, place === "here" ? Button({
 					key: `unbind-${topic.id}`,
 					label: "Unbind",
 					onPress: press($, chat, () => client.unbind(topic.id))
@@ -1134,7 +1137,7 @@ async function topicCards($, chat, client, directory, kit) {
 					key: `bind-${topic.id}`,
 					label: "Bind this chat",
 					onPress: press($, chat, () => bindChat($, chat, topic.id))
-				}), mode)
+				}))
 			])
 		};
 	}).sort((a, b) => a.rank - b.rank).map((topic) => topic.card);
