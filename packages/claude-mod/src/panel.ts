@@ -22,6 +22,7 @@ import {
 } from "./chat.ts";
 import { machineName } from "./machine.ts";
 import { accountCards } from "./panel/account.ts";
+import { historyView } from "./panel/history.ts";
 import { inboxCards } from "./panel/inbox.ts";
 import { strip, TAB, type Tab } from "./panel/layout.ts";
 import { taskCards } from "./panel/tasks.ts";
@@ -500,6 +501,8 @@ export async function pane(
 		]);
 	}
 
+	const history = await historyView($, chat, directory, kit);
+	if (history) return page(...notice, ...history);
 	const inbox = inboxCards($, e, chat, kit);
 	const awaited = waitingCards(directory, kit);
 	const tasks = taskCards(chat, directory, kit);

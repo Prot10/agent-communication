@@ -195,6 +195,99 @@ function startSync(deps) {
 		done: run()
 	};
 }
+// ../client-core/src/topic.ts
+/** A work request in one of these states is over. */
+const ENDED = [
+	"completed",
+	"failed",
+	"canceled",
+	"rejected"
+];
+const newestFirst = (items) => items.sort((a, b) => a.at < b.at ? 1 : a.at > b.at ? -1 : 0);
+/** Every exchange in `messages` whose opening is loaded; seqs a loaded reply names but which are not loaded go to `missing`. */
+function exchanges(messages, me) {
+	const bySeq = new Map(messages.map((message) => [message.seq, message]));
+	const groups = /* @__PURE__ */ new Map();
+	for (const message of [...bySeq.values()].sort((a, b) => a.seq - b.seq)) {
+		if (message.exchange === null) continue;
+		const group = groups.get(message.exchange) ?? [];
+		group.push(message);
+		groups.set(message.exchange, group);
+	}
+	const missing = /* @__PURE__ */ new Set();
+	const found = [];
+	for (const [seq, group] of groups) {
+		const first = group[0];
+		if (first.reply_to !== null && !bySeq.has(first.reply_to)) missing.add(first.reply_to);
+		const opening = bySeq.get(seq);
+		if (!opening) {
+			missing.add(seq);
+			continue;
+		}
+		const closing = group.find((message) => message.kind === "final_answer" || message.kind === "work_result");
+		const last = group[group.length - 1];
+		const isOver = closing !== void 0 || opening.work_state !== null && ENDED.includes(opening.work_state);
+		found.push({
+			seq,
+			messages: group,
+			...closing ? { closing } : {},
+			state: isOver ? "settled" : last.addressee?.id === me ? "waits_on_me" : last.sender.id === me ? "i_wait" : "open",
+			at: last.created_at
+		});
+	}
+	return {
+		exchanges: newestFirst(found),
+		missing: [...missing].sort((a, b) => b - a)
+	};
+}
+/** One topic for the person of `directory`, from what the client loaded. */
+function topicView(input) {
+	const { directory, topicId } = input;
+	const me = directory.me.id;
+	const here = (message) => message.topic.id === topicId;
+	const loaded = [...new Map(input.messages.filter(here).map((message) => [message.seq, message])).values()].sort((a, b) => a.seq - b.seq);
+	const found = exchanges(loaded, me);
+	const settled = [
+		...found.exchanges.filter((exchange) => exchange.state === "settled").map((exchange) => ({
+			kind: "exchange",
+			at: exchange.at,
+			exchange
+		})),
+		...loaded.filter((message) => message.kind === "note").map((message) => ({
+			kind: "note",
+			at: message.created_at,
+			message
+		})),
+		...input.tasks.filter((task) => task.status === "done" || task.status === "cancelled").map((task) => ({
+			kind: "task",
+			at: task.created_at,
+			task
+		})),
+		...input.decisions.map((decision) => ({
+			kind: "decision",
+			at: decision.decided_at,
+			decision
+		}))
+	];
+	return {
+		waitsOnMe: directory.owed.filter(here),
+		iWaitOn: directory.awaited.filter(here),
+		exchanges: found.exchanges,
+		settled: newestFirst(settled),
+		openTasks: input.tasks.filter((task) => task.status === "open" || task.status === "claimed"),
+		timeline: loaded,
+		missing: found.missing
+	};
+}
+/**
+* The `before` cursor of the page older than `page`, or undefined when
+* `page` reached the topic's first message: a page shorter than its limit.
+* Sequence numbers run across all topics, so a number says nothing of that.
+*/
+function olderPage(page, limit) {
+	if (page.length < limit) return void 0;
+	return Math.min(...page.map((message) => message.seq));
+}
 // src/chat.ts
 const PLUGIN = "agent-communication";
 const tool = (name) => `mcp__${PLUGIN}__${name}`;
@@ -545,6 +638,269 @@ async function strip($, kit, all) {
 		isOpen: id === open,
 		onPress: () => $.state.set(TAB, id)
 	}))), ...shown ? orSay(shown) : []];
+}
+// src/panel/history.ts
+/** Where the host keeps the topic whose history the pane shows, and how: by state, or the messages in order. */
+const HISTORY = {
+	plugin: "agent-communication",
+	key: "history"
+};
+/** Messages fetched one by one to make a cut exchange whole, at most, per load. */
+const MAX_FETCHED = 40;
+/** What each chat's open history holds. */
+const loaded = /* @__PURE__ */ new Map();
+/** Fetches the messages a loaded reply names until each exchange shown is whole. */
+async function whole(client, topicId, messages, me) {
+	const all = new Map(messages.map((one) => [one.seq, one]));
+	const tried = /* @__PURE__ */ new Set();
+	for (let fetched = 0; fetched < MAX_FETCHED; fetched += 1) {
+		const next = exchanges([...all.values()], me).missing.find((seq) => !tried.has(seq));
+		if (next === void 0) break;
+		tried.add(next);
+		const page = await client.history(topicId, {
+			before: next + 1,
+			limit: 1
+		});
+		for (const one of page.messages) all.set(one.seq, one);
+	}
+	return [...all.values()];
+}
+/** Reads the newest page, or the page before `before`, with the topic's tasks and decisions; draws the pane again. */
+async function load($, chat, topicId, before) {
+	const { client, directory } = chat;
+	if (!client || !directory) return;
+	const was = loaded.get(chat);
+	const kept = was?.topicId === topicId ? was : void 0;
+	const now = {
+		topicId,
+		messages: kept?.messages ?? [],
+		tasks: kept?.tasks ?? [],
+		decisions: kept?.decisions ?? [],
+		...kept && "older" in kept ? { older: kept.older } : {},
+		directory,
+		isLoading: true
+	};
+	loaded.set(chat, now);
+	redraw($);
+	try {
+		const [page, tasks, decisions] = await Promise.all([
+			client.history(topicId, {
+				limit: 30,
+				...before ? { before } : {}
+			}),
+			client.tasks(topicId, true),
+			client.decisions(topicId)
+		]);
+		now.messages = await whole(client, topicId, [...now.messages, ...page.messages], directory.me.id);
+		now.tasks = tasks.tasks;
+		now.decisions = decisions.decisions;
+		if (before !== void 0 || !kept) now.older = olderPage(page.messages, 30);
+		now.problem = void 0;
+	} catch (error) {
+		now.problem = error instanceof Error ? error.message : String(error);
+	} finally {
+		now.isLoading = false;
+		redraw($);
+	}
+}
+/** Opens a topic's history in the pane, by state. */
+async function openHistory($, chat, topicId) {
+	loaded.delete(chat);
+	await $.state.set(HISTORY, {
+		topic: topicId,
+		view: "state"
+	});
+}
+/** Back to the Topics tab. */
+async function closeHistory($, chat) {
+	loaded.delete(chat);
+	await $.state.set(HISTORY, null);
+	await $.state.set(TAB, "topics");
+}
+/** The "History" press of a topic's card. */
+function historyEntry($, chat, kit, topic) {
+	return kit.Button({
+		key: `history-${topic.id}`,
+		label: "History",
+		onPress: () => openHistory($, chat, topic.id)
+	});
+}
+const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+/** A time as the panel writes it: "14 Dec 10:04 UTC". */
+const when = (iso) => {
+	const date = new Date(iso);
+	return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${iso.slice(11, 16)} UTC`;
+};
+/** Who wrote a message, from the reader's side: their agent, themselves, a colleague or a colleague's agent. */
+const writer = (message, me) => message.sender.id === me ? message.by === "agent" ? "Your agent" : "You" : message.by === "agent" ? `${message.sender.name}'s agent` : message.sender.name;
+const to = (message, me) => message.addressee === null ? "the topic" : message.addressee.id === me ? "you" : message.addressee.name;
+const REPLY = {
+	question: "Question",
+	answer_question: "Question back",
+	final_answer: "Answer",
+	note: "Note",
+	work_request: "Work request",
+	work_result: "Work result"
+};
+/** What a message is, with the result of a work result. */
+const kindOf = (message, exchange) => message.kind === "work_result" ? `Work result: ${exchange?.messages[0]?.work_state ?? "completed"}` : REPLY[message.kind];
+/**
+* The history of the topic the pane shows, or undefined when none is open:
+* the pane then draws its tabs.
+*/
+async function historyView($, chat, directory, kit) {
+	const open = (await $.state.get(HISTORY)).value;
+	if (!open) return void 0;
+	const topic = directory.spaces.flatMap((space) => space.topics).find((one) => one.id === open.topic);
+	if (!topic) return void 0;
+	const me = directory.me.id;
+	const { Text, Button, Progress, column, dim, row, pill, frame, line, card, said, tagOf, addressed } = kit;
+	const tag = tagOf(topic);
+	let data = loaded.get(chat);
+	if (!data || data.topicId !== topic.id) {
+		load($, chat, topic.id);
+		data = {
+			topicId: topic.id,
+			messages: [],
+			tasks: [],
+			decisions: [],
+			isLoading: true
+		};
+	} else if (data.directory !== directory && !data.isLoading) load($, chat, topic.id);
+	const view = topicView({
+		directory,
+		topicId: topic.id,
+		messages: data.messages,
+		tasks: data.tasks,
+		decisions: data.decisions
+	});
+	const isFirstLoad = data.isLoading && data.messages.length === 0;
+	const byState = open.view !== "messages";
+	const section = (title, cards) => cards.length > 0 && [Text({
+		weight: "bold",
+		children: [title]
+	}), ...cards];
+	const stamp = (message) => `${writer(message, me)} to ${to(message, me)} (#${message.seq}) · ${when(message.created_at)}`;
+	/** A message alone: a pending one, a note, a line of the messages in order. */
+	const one = (message, kind, states = []) => said({
+		tag,
+		kind,
+		states,
+		byline: `${stamp(message)}${message.exchange !== null && message.exchange !== message.seq ? ` · on #${message.exchange}` : ""}`,
+		text: message.text,
+		isWhole: true
+	});
+	const statePill = (exchange) => {
+		const first = exchange.messages[0];
+		if (first.kind === "work_request" && first.work_state) return pill(first.work_state, first.work_state === "completed" ? "success" : first.work_state === "failed" ? "error" : "inactive");
+		return {
+			settled: pill("Answered", "success"),
+			waits_on_me: pill("Waits on you", "warning"),
+			i_wait: pill("Waiting", "warning"),
+			open: pill("Open", "inactive")
+		}[exchange.state];
+	};
+	/** An exchange whole: the question or request, then each reply in full with who wrote it and when. */
+	const exchangeCard = (exchange) => {
+		const [first, ...replies] = exchange.messages;
+		const isMine = first.sender.id === me;
+		const isWork = first.kind === "work_request";
+		return said({
+			tag,
+			kind: isWork ? isMine ? "Work you asked for" : "Work request" : isMine ? "Your question" : "Question",
+			states: [statePill(exchange)],
+			byline: stamp(first),
+			text: first.text,
+			isWhole: true,
+			more: replies.map((reply) => column("xs", [dim(`${kindOf(reply, exchange)} · ${stamp(reply)}`), Text({ children: [reply.text] })]))
+		});
+	};
+	const taskCard = (task) => card(tag, `Task #${task.id}`, [{
+		open: pill("Open", "inactive"),
+		claimed: pill(`Held by ${task.claimed_by?.name ?? "?"}`, "permission"),
+		done: pill("Done", "success"),
+		cancelled: pill("Cancelled", "inactive")
+	}[task.status]], [
+		line(task.title),
+		task.body !== "" && dim(task.body, 4),
+		dim(`Created by ${task.created_by.name} · ${when(task.created_at)}`)
+	]);
+	const decisionCard = (decision) => card(tag, `Decision #${decision.id}`, [decision.superseded_by !== null && pill(`Replaced by #${decision.superseded_by}`, "inactive")], [
+		line(decision.decision),
+		dim(`Why: ${decision.why}`),
+		decision.set_aside !== "" && dim(`Set aside: ${decision.set_aside}`),
+		decision.supersedes !== null && dim(`Replaces #${decision.supersedes}`),
+		dim(`${decision.decided_by.name} · ${when(decision.decided_at)}`)
+	]);
+	const settledCard = (item) => item.kind === "exchange" ? exchangeCard(item.exchange) : item.kind === "note" ? one(item.message, "Note") : item.kind === "task" ? taskCard(item.task) : decisionCard(item.decision);
+	const drafts = chat.drafts.filter((draft) => draft.topicId === topic.id);
+	const waitsOnMe = [...drafts.map((draft) => said({
+		tag,
+		kind: draftKind(draft),
+		states: [draft.by === "person" && pill("Edited by you", "inactive")],
+		byline: addressed(draft),
+		text: draft.text
+	})), ...view.waitsOnMe.filter((message) => !drafts.some((draft) => draft.seq === message.seq)).map((message) => one(message, message.kind === "work_request" ? "Work request" : message.kind === "answer_question" ? "Question back" : "Question", [message.work_state && pill(message.work_state, "inactive")]))];
+	const bar = row(Button({
+		key: "history-back",
+		label: "Back",
+		onPress: () => closeHistory($, chat)
+	}), Button({
+		key: "history-view",
+		label: byState ? "Messages in order" : "By state",
+		onPress: () => $.state.set(HISTORY, {
+			topic: topic.id,
+			view: byState ? "messages" : "state"
+		})
+	}));
+	const head = row(pill(tag.label, tag.color, true), Text({
+		weight: "semibold",
+		children: ["History"]
+	}));
+	const notice = data.problem ? [frame("error", [line(data.problem, "error")])] : [];
+	if (isFirstLoad) return [
+		bar,
+		head,
+		Progress({ label: `Reading the history of ${topic.name}` })
+	];
+	const loadedSeqs = data.messages.map((message) => message.seq);
+	const foot = column("sm", [data.older !== void 0 ? row(Button({
+		key: "history-older",
+		label: data.isLoading ? "Reading…" : "Older messages",
+		onPress: () => data.isLoading || data.older === void 0 ? void 0 : load($, chat, topic.id, data.older)
+	})) : loadedSeqs.length > 0 && dim("From the topic's first message."), loadedSeqs.length > 0 && dim(`${loadedSeqs.length} messages read, #${Math.min(...loadedSeqs)} to #${Math.max(...loadedSeqs)}.`)]);
+	if (!byState) {
+		const lines = view.timeline.map((message) => one(message, kindOf(message), []));
+		return [
+			bar,
+			head,
+			...notice,
+			dim("Oldest first."),
+			...lines.length > 0 ? lines : [line("No message in this topic yet.")],
+			foot
+		];
+	}
+	const sections = [
+		section("Waits on you", [...waitsOnMe, ...waitsOnMe.length > 0 ? [row(Button({
+			key: "history-inbox",
+			label: "Open the Inbox",
+			onPress: async () => {
+				await $.state.set(HISTORY, null);
+				await $.state.set(TAB, "inbox");
+			}
+		}))] : []]),
+		section("You wait on", view.iWaitOn.map((message) => one(message, message.kind === "work_request" ? "Work you asked for" : "Your question", [pill(message.work_state ?? "Waiting", "warning")]))),
+		section("Open between others", view.exchanges.filter((exchange) => exchange.state === "open").map(exchangeCard)),
+		section("Open tasks", view.openTasks.map(taskCard)),
+		section("Settled, newest first", view.settled.map(settledCard))
+	].filter((shown) => shown !== false);
+	return [
+		bar,
+		head,
+		...notice,
+		...sections.length > 0 ? sections.flat() : [line("Nothing in this topic yet.")],
+		foot
+	];
 }
 // src/panel/inbox.ts
 function inboxCards($, e, chat, kit) {
@@ -1119,31 +1475,6 @@ async function serve($, chat, name, input, question) {
 	}
 }
 const fullName = (spec) => `mcp__${PLUGIN}__${spec.name}`;
-// src/panel/history.ts
-/** Where the host keeps the topic whose history the pane shows, and how: by state, or the messages in order. */
-const HISTORY = {
-	plugin: "agent-communication",
-	key: "history"
-};
-/** What each chat's open history holds. */
-const loaded = /* @__PURE__ */ new Map();
-/** Opens a topic's history in the pane, by state. */
-async function openHistory($, chat, topicId) {
-	loaded.delete(chat);
-	await $.state.set(HISTORY, {
-		topic: topicId,
-		view: "state"
-	});
-}
-/** The "History" press of a topic's card. */
-function historyEntry($, chat, kit, topic) {
-	return kit.Button({
-		key: `history-${topic.id}`,
-		label: "History",
-		onPress: () => openHistory($, chat, topic.id)
-	});
-}
-"Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 // src/panel/topics.ts
 const MODES = [
 	{
@@ -1849,6 +2180,8 @@ async function pane($, e, chat, serverUrl) {
 		const needs = waiting(chat).words;
 		return column("sm", [headline(needs.length > 0 ? needs.join(", ") : "Nothing waits on you"), directory.awaited.length > 0 && dim(`You wait on ${count(directory.awaited.length, "reply", "replies")}.`)]);
 	}
+	const history = await historyView($, chat, directory, kit);
+	if (history) return page(...notice, ...history);
 	const inbox = inboxCards($, e, chat, kit);
 	const awaited = waitingCards(directory, kit);
 	const tasks = taskCards(chat, directory, kit);
