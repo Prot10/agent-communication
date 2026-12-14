@@ -21,6 +21,7 @@ import type {
 import type { RenderChildren } from "claude-code";
 import { type $, type Chat, redraw } from "../chat.ts";
 import { draftKind, type Kit } from "../panel.ts";
+import { exchangeCard } from "../rows.ts";
 import { TAB } from "./layout.ts";
 
 /** Where the host keeps the topic whose history the pane shows, and how: by state, or the messages in order. */
@@ -313,11 +314,12 @@ export async function historyView(
 	};
 
 	/** An exchange whole: the question or request, then each reply in full with who wrote it and when. */
-	const exchangeCard = (exchange: Exchange) => {
+	/** An exchange as the transcript draws it, each reply with when it was sent. */
+	const exchangeAsCard = (exchange: Exchange) => {
 		const [first, ...replies] = exchange.messages as [Message, ...Message[]];
 		const isMine = first.sender.id === me;
 		const isWork = first.kind === "work_request";
-		return said({
+		const opening = {
 			tag,
 			kind: isWork
 				? isMine
@@ -330,13 +332,10 @@ export async function historyView(
 			byline: stamp(first),
 			text: first.text,
 			isWhole: true,
-			more: replies.map((reply) =>
-				column("xs", [
-					dim(`${kindOf(reply, exchange)} · ${stamp(reply)}`),
-					Text({ children: [reply.text] }),
-				]),
-			),
-		});
+		};
+		return exchangeCard(kit, opening, replies, me, (reply) =>
+			when(reply.created_at),
+		);
 	};
 
 	const taskCard = (task: Task) =>
@@ -380,7 +379,7 @@ export async function historyView(
 
 	const settledCard = (item: Settled) =>
 		item.kind === "exchange"
-			? exchangeCard(item.exchange)
+			? exchangeAsCard(item.exchange)
 			: item.kind === "note"
 				? one(item.message, "Note")
 				: item.kind === "task"
@@ -518,7 +517,7 @@ export async function historyView(
 			"Open between others",
 			view.exchanges
 				.filter((exchange) => exchange.state === "open")
-				.map(exchangeCard),
+				.map(exchangeAsCard),
 		),
 		section("Open tasks", view.openTasks.map(taskCard)),
 		section("Settled, newest first", view.settled.map(settledCard)),

@@ -469,512 +469,6 @@ async function accountCards($, chat, client, directory, serverUrl, kit) {
 		})))
 	];
 }
-// src/panel/layout.ts
-/** Where the host keeps the tab the pane shows: a press writes it, and the pane that read it is drawn again. */
-const TAB = {
-	plugin: "agent-communication",
-	key: "tab"
-};
-/** What Enter does in a draft's field. */
-const SAVE = "save";
-/** The columns the terminal keeps beside a field in focus for what Enter does. */
-const hintColumns = (submitLabel) => submitLabel.length + 4;
-/** Rows that show a draft whole where they can, wrapped by words, and one more to write on. */
-function rowsFor(text, columns) {
-	let rows = 0;
-	for (const line of text.split("\n")) {
-		let used = 0;
-		rows += 1;
-		for (const word of line.split(" ")) {
-			if (used > 0 && used + 1 + word.length > columns) {
-				rows += 1;
-				used = 0;
-			}
-			used += (used > 0 ? 1 : 0) + word.length;
-		}
-	}
-	return Math.min(12, Math.max(3, rows + 1));
-}
-/** Cells between two tabs of the strip. */
-const TAB_GAP = 1;
-/**
-* The tabs cut into rows that fit `columns`, in order and by their words
-* alone: which one is open never moves a break. One row when the width is
-* not known.
-*/
-function tabRows(all, columns) {
-	const rows = [];
-	let used = 0;
-	for (const tab of all) {
-		const width = [...tab.label].length;
-		const last = rows.at(-1);
-		if (last && (columns === void 0 || used + TAB_GAP + width <= columns)) {
-			last.push(tab);
-			used += TAB_GAP + width;
-		} else {
-			rows.push([tab]);
-			used = width;
-		}
-	}
-	return rows;
-}
-/**
-* The shapes that keep a narrow pane in order (about 370 px on the desktop,
-* 39 cells docked on the terminal): a strip of tabs that does not move with
-* the selection, a control that stays beside what it acts on, badges that
-* wrap whole, and a select whose words are never cut.
-*/
-function layout({ Box, Text, Button, Select }, isTerminal, columns) {
-	const dim = (text) => Text({
-		dimColor: true,
-		size: "footnote",
-		children: [text]
-	});
-	return {
-		/**
-		* The pane's tabs. Every one is a bare label of the same chrome, so the
-		* open one is no wider than the others: the terminal inverts its name,
-		* the desktop underlines it; the others are dim. Rows are cut by the
-		* labels' widths in `columns`, then each may still wrap where a surface
-		* draws wider than its cells.
-		*/
-		tabStrip: (all) => Box({
-			flexDirection: "column",
-			children: tabRows(all, columns).map((row) => Box({
-				flexDirection: "row",
-				flexWrap: "wrap",
-				columnGap: TAB_GAP,
-				children: row.map(({ key, label, isOpen, onPress }) => isOpen ? Button({
-					key,
-					label,
-					plain: true,
-					onPress,
-					children: [Text({
-						...isTerminal ? { inverse: true } : { underline: true },
-						children: [label]
-					})]
-				}) : Button({
-					key,
-					label,
-					plain: true,
-					dimColor: true,
-					onPress
-				}))
-			}))
-		}),
-		/**
-		* What a control acts on, then the control, on one row: the words take
-		* what is left and wrap there, the controls keep their width.
-		*/
-		beside: (subject, ...controls) => Box({
-			flexDirection: "row",
-			flexWrap: "nowrap",
-			alignItems: "flex-start",
-			columnGap: 2,
-			children: [Box({
-				flexGrow: 1,
-				flexShrink: 1,
-				minWidth: 0,
-				children: [subject]
-			}), controls.some(Boolean) && Box({
-				flexDirection: "row",
-				flexShrink: 0,
-				alignItems: "center",
-				columnGap: 2,
-				children: controls
-			})]
-		}),
-		/** Pills on a row; one that does not fit goes whole to the next. */
-		badges: (...pills) => Box({
-			flexDirection: "row",
-			flexWrap: "wrap",
-			alignItems: "center",
-			columnGap: 1,
-			rowGap: "xs",
-			children: pills
-		}),
-		/**
-		* A select of short names after the controls that go with it, and the
-		* chosen option said in full under them, where it can wrap: a select's
-		* option is one line, cut where the pane ends.
-		*/
-		choice: (one, ...before) => {
-			const chosen = one.options.find((option) => option.value === one.value);
-			return Box({
-				flexDirection: "column",
-				gap: "xs",
-				children: [Box({
-					flexDirection: "row",
-					flexWrap: "wrap",
-					alignItems: "center",
-					columnGap: 2,
-					children: [...before, Select({
-						key: one.key,
-						value: one.value,
-						options: one.options.map(({ value, label }) => ({
-							value,
-							label
-						})),
-						onSelect: (value) => void one.onSelect(value)
-					})]
-				}), chosen && dim(chosen.hint)]
-			});
-		}
-	};
-}
-/**
-* The strip of tabs, then the open tab's cards. A count beside a name is of
-* what is pending, not of what merely exists.
-*/
-async function strip($, kit, all) {
-	const { tabStrip, line } = kit;
-	/** A tab's cards, or what it says when it holds none. */
-	const orSay = (one) => one.cards.length > 0 || one.empty === void 0 ? one.cards : [line(one.empty)];
-	const open = (await $.state.get(TAB)).value ?? "inbox";
-	const shown = all.find((one) => one.id === open);
-	return [tabStrip(all.map(({ id, name, count: n }) => ({
-		key: `tab-${id}`,
-		label: n ? `${name} ${n}` : name,
-		isOpen: id === open,
-		onPress: () => $.state.set(TAB, id)
-	}))), ...shown ? orSay(shown) : []];
-}
-// src/panel/history.ts
-/** Where the host keeps the topic whose history the pane shows, and how: by state, or the messages in order. */
-const HISTORY = {
-	plugin: "agent-communication",
-	key: "history"
-};
-/** Messages fetched one by one to make a cut exchange whole, at most, per load. */
-const MAX_FETCHED = 40;
-/** What each chat's open history holds. */
-const loaded = /* @__PURE__ */ new Map();
-/** Fetches the messages a loaded reply names until each exchange shown is whole. */
-async function whole(client, topicId, messages, me) {
-	const all = new Map(messages.map((one) => [one.seq, one]));
-	const tried = /* @__PURE__ */ new Set();
-	for (let fetched = 0; fetched < MAX_FETCHED; fetched += 1) {
-		const next = exchanges([...all.values()], me).missing.find((seq) => !tried.has(seq));
-		if (next === void 0) break;
-		tried.add(next);
-		const page = await client.history(topicId, {
-			before: next + 1,
-			limit: 1
-		});
-		for (const one of page.messages) all.set(one.seq, one);
-	}
-	return [...all.values()];
-}
-/** Reads the newest page, or the page before `before`, with the topic's tasks and decisions; draws the pane again. */
-async function load($, chat, topicId, before) {
-	const { client, directory } = chat;
-	if (!client || !directory) return;
-	const was = loaded.get(chat);
-	const kept = was?.topicId === topicId ? was : void 0;
-	const now = {
-		topicId,
-		messages: kept?.messages ?? [],
-		tasks: kept?.tasks ?? [],
-		decisions: kept?.decisions ?? [],
-		...kept && "older" in kept ? { older: kept.older } : {},
-		...kept?.isPaged ? { isPaged: true } : {},
-		directory,
-		isLoading: true
-	};
-	loaded.set(chat, now);
-	redraw($);
-	try {
-		const [page, tasks, decisions] = await Promise.all([
-			client.history(topicId, {
-				limit: 30,
-				...before ? { before } : {}
-			}),
-			client.tasks(topicId, true),
-			client.decisions(topicId)
-		]);
-		now.messages = await whole(client, topicId, [...now.messages, ...page.messages], directory.me.id);
-		now.tasks = tasks.tasks;
-		now.decisions = decisions.decisions;
-		if (before !== void 0 || !now.isPaged) now.older = olderPage(page.messages, 30);
-		now.isPaged = true;
-		now.problem = void 0;
-	} catch (error) {
-		now.problem = error instanceof Error ? error.message : String(error);
-	} finally {
-		now.isLoading = false;
-		redraw($);
-	}
-}
-/** Opens a topic's history in the pane, by state. */
-async function openHistory($, chat, topicId) {
-	loaded.set(chat, {
-		topicId,
-		messages: [],
-		tasks: [],
-		decisions: [],
-		directory: chat.directory,
-		isLoading: true
-	});
-	await $.state.set(HISTORY, {
-		topic: topicId,
-		view: "state"
-	});
-	await load($, chat, topicId);
-}
-/**
-* Reads from a timer what a drawing found missing. Claude Code cuts the
-* calls a drawing started once a newer drawing replaces it ("ui.render:
-* superseded"), and the pane is drawn again many times a second.
-*/
-function readLater($, chat, data) {
-	data.isLoading = true;
-	setTimeout(() => void load($, chat, data.topicId), 0);
-}
-/** Back to the Topics tab. */
-async function closeHistory($, chat) {
-	loaded.delete(chat);
-	await $.state.set(HISTORY, null);
-	await $.state.set(TAB, "topics");
-}
-/** The "History" press of a topic's card. */
-function historyEntry($, chat, kit, topic) {
-	return kit.Button({
-		key: `history-${topic.id}`,
-		label: "History",
-		onPress: () => openHistory($, chat, topic.id)
-	});
-}
-const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
-/** A time as the panel writes it: "14 Dec 10:04 UTC". */
-const when = (iso) => {
-	const date = new Date(iso);
-	return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${iso.slice(11, 16)} UTC`;
-};
-/** Who wrote a message, from the reader's side: their agent, themselves, a colleague or a colleague's agent. */
-const writer = (message, me) => message.sender.id === me ? message.by === "agent" ? "Your agent" : "You" : message.by === "agent" ? `${message.sender.name}'s agent` : message.sender.name;
-const to = (message, me) => message.addressee === null ? "the topic" : message.addressee.id === me ? "you" : message.addressee.name;
-const REPLY = {
-	question: "Question",
-	answer_question: "Question back",
-	final_answer: "Answer",
-	note: "Note",
-	work_request: "Work request",
-	work_result: "Work result"
-};
-/** What a message is, with the result of a work result. */
-const kindOf = (message, exchange) => message.kind === "work_result" ? `Work result: ${exchange?.messages[0]?.work_state ?? "completed"}` : REPLY[message.kind];
-/**
-* The history of the topic the pane shows, or undefined when none is open:
-* the pane then draws its tabs.
-*/
-async function historyView($, chat, directory, kit) {
-	const open = (await $.state.get(HISTORY)).value;
-	if (!open) return void 0;
-	const topic = directory.spaces.flatMap((space) => space.topics).find((one) => one.id === open.topic);
-	if (!topic) return void 0;
-	const me = directory.me.id;
-	const { Text, Button, Progress, column, dim, row, pill, frame, line, card, said, tagOf, addressed } = kit;
-	const tag = tagOf(topic);
-	let data = loaded.get(chat);
-	if (!data || data.topicId !== topic.id) {
-		data = {
-			topicId: topic.id,
-			messages: [],
-			tasks: [],
-			decisions: [],
-			directory,
-			isLoading: false
-		};
-		loaded.set(chat, data);
-		readLater($, chat, data);
-	} else if (data.directory !== directory && !data.isLoading) readLater($, chat, data);
-	const view = topicView({
-		directory,
-		topicId: topic.id,
-		messages: data.messages,
-		tasks: data.tasks,
-		decisions: data.decisions
-	});
-	const isFirstLoad = data.isLoading && data.messages.length === 0;
-	const byState = open.view !== "messages";
-	const section = (title, cards) => cards.length > 0 && [Text({
-		weight: "bold",
-		children: [title]
-	}), ...cards];
-	const stamp = (message) => `${writer(message, me)} to ${to(message, me)} (#${message.seq}) · ${when(message.created_at)}`;
-	/** A message alone: a pending one, a note, a line of the messages in order. */
-	const one = (message, kind, states = []) => said({
-		tag,
-		kind,
-		states,
-		byline: `${stamp(message)}${message.exchange !== null && message.exchange !== message.seq ? ` · on #${message.exchange}` : ""}`,
-		text: message.text,
-		isWhole: true
-	});
-	const statePill = (exchange) => {
-		const first = exchange.messages[0];
-		if (first.kind === "work_request" && first.work_state) return pill(first.work_state, first.work_state === "completed" ? "success" : first.work_state === "failed" ? "error" : "inactive");
-		return {
-			settled: pill("Answered", "success"),
-			waits_on_me: pill("Waits on you", "warning"),
-			i_wait: pill("Waiting", "warning"),
-			open: pill("Open", "inactive")
-		}[exchange.state];
-	};
-	/** An exchange whole: the question or request, then each reply in full with who wrote it and when. */
-	const exchangeCard = (exchange) => {
-		const [first, ...replies] = exchange.messages;
-		const isMine = first.sender.id === me;
-		const isWork = first.kind === "work_request";
-		return said({
-			tag,
-			kind: isWork ? isMine ? "Work you asked for" : "Work request" : isMine ? "Your question" : "Question",
-			states: [statePill(exchange)],
-			byline: stamp(first),
-			text: first.text,
-			isWhole: true,
-			more: replies.map((reply) => column("xs", [dim(`${kindOf(reply, exchange)} · ${stamp(reply)}`), Text({ children: [reply.text] })]))
-		});
-	};
-	const taskCard = (task) => card(tag, `Task #${task.id}`, [{
-		open: pill("Open", "inactive"),
-		claimed: pill(`Held by ${task.claimed_by?.name ?? "?"}`, "permission"),
-		done: pill("Done", "success"),
-		cancelled: pill("Cancelled", "inactive")
-	}[task.status]], [
-		line(task.title),
-		task.body !== "" && dim(task.body, 4),
-		dim(`Created by ${task.created_by.name} · ${when(task.created_at)}`)
-	]);
-	const decisionCard = (decision) => card(tag, `Decision #${decision.id}`, [decision.superseded_by !== null && pill(`Replaced by #${decision.superseded_by}`, "inactive")], [
-		line(decision.decision),
-		dim(`Why: ${decision.why}`),
-		decision.set_aside !== "" && dim(`Set aside: ${decision.set_aside}`),
-		decision.supersedes !== null && dim(`Replaces #${decision.supersedes}`),
-		dim(`${decision.decided_by.name} · ${when(decision.decided_at)}`)
-	]);
-	const settledCard = (item) => item.kind === "exchange" ? exchangeCard(item.exchange) : item.kind === "note" ? one(item.message, "Note") : item.kind === "task" ? taskCard(item.task) : decisionCard(item.decision);
-	const drafts = chat.drafts.filter((draft) => draft.topicId === topic.id);
-	const waitsOnMe = [...drafts.map((draft) => said({
-		tag,
-		kind: draftKind(draft),
-		states: [draft.by === "person" && pill("Edited by you", "inactive")],
-		byline: addressed(draft),
-		text: draft.text,
-		isWhole: true
-	})), ...view.waitsOnMe.filter((message) => !drafts.some((draft) => draft.seq === message.seq)).map((message) => one(message, message.kind === "work_request" ? "Work request" : message.kind === "answer_question" ? "Question back" : "Question", [message.work_state && pill(message.work_state, "inactive")]))];
-	const bar = row(Button({
-		key: "history-back",
-		label: "Back",
-		onPress: () => closeHistory($, chat)
-	}), Button({
-		key: "history-view",
-		label: byState ? "Messages in order" : "By state",
-		onPress: () => $.state.set(HISTORY, {
-			topic: topic.id,
-			view: byState ? "messages" : "state"
-		})
-	}));
-	const head = row(pill(tag.label, tag.color, true), Text({
-		weight: "semibold",
-		children: ["History"]
-	}));
-	const notice = data.problem ? [frame("error", [line(data.problem, "error")])] : [];
-	if (isFirstLoad) return [
-		bar,
-		head,
-		Progress({ label: `Reading the history of ${topic.name}` })
-	];
-	const paged = data.older === void 0 ? view.timeline : view.timeline.filter((message) => message.seq >= (data.older ?? 0));
-	const loadedSeqs = (byState ? view.timeline : paged).map((message) => message.seq);
-	const foot = column("sm", [data.older !== void 0 ? row(Button({
-		key: "history-older",
-		label: data.isLoading ? "Reading…" : "Older messages",
-		onPress: () => data.isLoading || data.older === void 0 ? void 0 : load($, chat, topic.id, data.older)
-	})) : loadedSeqs.length > 0 && dim("From the topic's first message."), loadedSeqs.length > 0 && dim(`${loadedSeqs.length} messages read, #${Math.min(...loadedSeqs)} to #${Math.max(...loadedSeqs)}.`)]);
-	if (!byState) {
-		const lines = paged.map((message) => one(message, kindOf(message), []));
-		return [
-			bar,
-			head,
-			...notice,
-			foot,
-			dim("Oldest first."),
-			...lines.length > 0 ? lines : [line("No message in this topic yet.")]
-		];
-	}
-	const sections = [
-		section("Waits on you", [...waitsOnMe, ...waitsOnMe.length > 0 ? [row(Button({
-			key: "history-inbox",
-			label: "Open the Inbox",
-			onPress: async () => {
-				await $.state.set(HISTORY, null);
-				await $.state.set(TAB, "inbox");
-			}
-		}))] : []]),
-		section("You wait on", view.iWaitOn.map((message) => one(message, message.kind === "work_request" ? "Work you asked for" : "Your question", [pill(message.work_state ?? "Waiting", "warning")]))),
-		section("Open between others", view.exchanges.filter((exchange) => exchange.state === "open").map(exchangeCard)),
-		section("Open tasks", view.openTasks.map(taskCard)),
-		section("Settled, newest first", view.settled.map(settledCard))
-	].filter((shown) => shown !== false);
-	return [
-		bar,
-		head,
-		...notice,
-		...sections.length > 0 ? sections.flat() : [line("Nothing in this topic yet.")],
-		foot
-	];
-}
-// src/panel/inbox.ts
-function inboxCards($, e, chat, kit) {
-	const { Button, Input, dim, row, card, answers, message, draftTag, addressed, review, request } = kit;
-	const owed = undrafted(chat);
-	const reviews = chat.drafts.map((draft) => {
-		const text = typed.get(draft.seq);
-		if (text === void 0) return review(draft);
-		return card(draftTag(draft), draftKind(draft), [], [
-			dim(addressed(draft), 4),
-			Input({
-				key: `draft-${draft.seq}`,
-				placeholder: "Write the reply",
-				rows: rowsFor(text, e.props.bodyColumns - hintColumns(SAVE)),
-				value: draft.text,
-				submitLabel: SAVE,
-				onInput: (now) => void typed.set(draft.seq, now),
-				onSubmit: (now) => void press($, chat, () => saveDraft($, draft, now))()
-			}),
-			row(Button({
-				key: `save-${draft.seq}`,
-				label: "Save",
-				variant: "primary",
-				onPress: press($, chat, () => saveDraft($, draft, typed.get(draft.seq) ?? draft.text))
-			}), Button({
-				key: `cancel-${draft.seq}`,
-				label: "Cancel",
-				onPress: () => {
-					typed.delete(draft.seq);
-					redraw($);
-				}
-			}))
-		]);
-	});
-	const requests = owed.filter(isWaitingWork).map(request);
-	const questions = owed.filter((one) => !isWork(one)).map((question) => message(question, question.kind === "answer_question" ? "Question back" : "Question", from(question), [dim({
-		here: "No reply is drafted yet. Ask your agent to answer.",
-		elsewhere: "The chat you bound to this topic answers it.",
-		nowhere: "No chat of yours answers in this topic. Bind one in Topics."
-	}[answers(question.topic.id)])]));
-	return [
-		...reviews,
-		...requests,
-		...questions
-	];
-}
-// src/panel/tasks.ts
-function taskCards(chat, directory, kit) {
-	const { line, pill, card, tagOf, message } = kit;
-	return [...undrafted(chat).filter((one) => isWork(one) && !isWaitingWork(one)).map((work) => message(work, "Work you accepted", from(work))), ...directory.tasks.map((task) => card(tagOf(task.topic), `Task #${task.id}`, [pill(`yours until ${task.lease_until?.slice(11, 16) ?? "?"} UTC`, "inactive")], [line(task.title)]))];
-}
 // src/tools.ts
 const UNKNOWN_QUESTION = "This turn cannot tell which question it answers, so this plugin's tools are closed in it. Say so; your user can ask you to reply in a turn of their own.";
 const text = (value) => typeof value === "string" ? value : "";
@@ -1498,6 +992,607 @@ async function serve($, chat, name, input, question) {
 	}
 }
 const fullName = (spec) => `mcp__${PLUGIN}__${spec.name}`;
+// src/rows.ts
+/** What a message is, as the line above its words names it. */
+const KIND = {
+	question: "Question",
+	answer_question: "Question back",
+	final_answer: "Answer",
+	note: "Note",
+	work_request: "Work request",
+	work_result: "Result"
+};
+/** Who sent a message, from the side of the person `me`: their own agent, or the colleague as a frame names them. */
+const sentBy = (message, me) => message.sender.id === me ? message.by === "agent" ? "your agent" : "you" : whoSent(message);
+/**
+* One exchange as a card: what opened it, then every reply in it, oldest
+* first, each with what it is, who sent it, its number, and its words whole,
+* as they were sent. `me` is the person's id, so their own replies say so.
+* The `ask` card of the transcript; the panel's history of a topic can draw
+* an exchange with it too. `stamp`, when given, follows each reply's number
+* (the history says when each was sent; the transcript has its own times).
+*/
+function exchangeCard(kit, opening, replies, me, stamp) {
+	return kit.said({
+		...opening,
+		more: replies.map((one) => kit.Box({
+			flexDirection: "column",
+			marginTop: 1,
+			children: [kit.dim(`${KIND[one.kind]} from ${sentBy(one, me)} (#${one.seq})${stamp ? ` · ${stamp(one)}` : ""}`), kit.Text({ children: [one.text] })]
+		}))
+	});
+}
+/** Whether a call's row and its result's are the mod's to draw. */
+const isCard = (chat, row) => (row.tool === TOOLS.ask || row.tool === TOOLS.reply) && !row.isErrored && !row.isExpanded && chat.directory !== void 0;
+/** The topic and the colleague an `ask` names, read as the tool reads them; undefined where it no longer finds them. */
+function named$1(directory, input) {
+	try {
+		const { topic } = findTopic(directory, text(input.topic));
+		return {
+			topic,
+			to: findMember(directory, topic, text(input.to))
+		};
+	} catch {
+		return;
+	}
+}
+/** The agent's `ask` or `reply` as a card; undefined for a row that is not the mod's to draw. */
+function toolRow($, e, chat) {
+	const { directory } = chat;
+	if (!directory || !isCard(chat, e.props) || e.props.isInterrupted) return void 0;
+	const input = e.props.input;
+	const kit = cards($, e, chat);
+	const { Box, review, pill, dim, tagOf } = kit;
+	const me = directory.me.id;
+	const arrived = chat.arrived.filter((one) => one.addressee?.id === me);
+	const row = (...children) => {
+		const column = Box({
+			flexDirection: "column",
+			gap: "md",
+			children
+		});
+		return e.surface === "terminal" ? Box({
+			marginTop: 1,
+			paddingLeft: 2,
+			children: [column]
+		}) : column;
+	};
+	if (e.props.tool === TOOLS.reply) {
+		const seq = input.to_message;
+		const draft = chat.drafts.find((one) => one.seq === seq);
+		const status = draft ? void 0 : e.props.isRunning ? dim(`Writing the reply to message #${seq}`) : dim(directory.owed.some((one) => one.seq === seq) ? `The reply drafted to message #${seq} was discarded.` : `Reply to message #${seq} sent.`);
+		const asked = arrived.find((one) => one.seq === seq) ?? directory.owed.find((one) => one.seq === seq);
+		return row(asked && exchangeCard(kit, {
+			tag: tagOf(asked.topic),
+			kind: KIND[asked.kind],
+			byline: `From ${sentBy(asked, me)} (#${asked.seq})`,
+			text: asked.text,
+			isWhole: true
+		}, [], me), draft ? review(draft) : status);
+	}
+	const asked = named$1(directory, input);
+	const seq = askedSeq(e.props.output);
+	const waits = directory.awaited.find((one) => one.seq === seq || one.exchange === seq);
+	const asksBack = directory.owed.some((one) => one.exchange === seq && one.kind === "answer_question");
+	const isWork = input.work === true;
+	return row(exchangeCard(kit, {
+		tag: tagOf(asked?.topic ?? { name: text(input.topic) }),
+		kind: isWork ? "Work you asked for" : "Your question",
+		states: [seq === void 0 ? dim("Sending") : waits?.work_state ? pill(waits.work_state, "inactive") : waits ? pill("Waiting", "warning") : asksBack ? pill("Asked back", "warning") : pill(isWork ? "Closed" : "Answered", "success")],
+		byline: `To ${asked?.to.name ?? text(input.to)}${seq === void 0 ? "" : ` (#${seq})`}`,
+		text: text(input.text)
+	}, seq === void 0 ? [] : arrived.filter((one) => one.exchange === seq && one.seq !== seq), me));
+}
+/** Nothing under a call drawn as a card, which says what its result does; undefined for any other result. */
+function resultRow($, e, chat) {
+	return isCard(chat, e.props) ? $.ui.resolve(e).Box({}) : void 0;
+}
+// src/panel/layout.ts
+/** Where the host keeps the tab the pane shows: a press writes it, and the pane that read it is drawn again. */
+const TAB = {
+	plugin: "agent-communication",
+	key: "tab"
+};
+/** What Enter does in a draft's field. */
+const SAVE = "save";
+/** The columns the terminal keeps beside a field in focus for what Enter does. */
+const hintColumns = (submitLabel) => submitLabel.length + 4;
+/** Rows that show a draft whole where they can, wrapped by words, and one more to write on. */
+function rowsFor(text, columns) {
+	let rows = 0;
+	for (const line of text.split("\n")) {
+		let used = 0;
+		rows += 1;
+		for (const word of line.split(" ")) {
+			if (used > 0 && used + 1 + word.length > columns) {
+				rows += 1;
+				used = 0;
+			}
+			used += (used > 0 ? 1 : 0) + word.length;
+		}
+	}
+	return Math.min(12, Math.max(3, rows + 1));
+}
+/** Cells between two tabs of the strip. */
+const TAB_GAP = 1;
+/**
+* The tabs cut into rows that fit `columns`, in order and by their words
+* alone: which one is open never moves a break. One row when the width is
+* not known.
+*/
+function tabRows(all, columns) {
+	const rows = [];
+	let used = 0;
+	for (const tab of all) {
+		const width = [...tab.label].length;
+		const last = rows.at(-1);
+		if (last && (columns === void 0 || used + TAB_GAP + width <= columns)) {
+			last.push(tab);
+			used += TAB_GAP + width;
+		} else {
+			rows.push([tab]);
+			used = width;
+		}
+	}
+	return rows;
+}
+/**
+* The shapes that keep a narrow pane in order (about 370 px on the desktop,
+* 39 cells docked on the terminal): a strip of tabs that does not move with
+* the selection, a control that stays beside what it acts on, badges that
+* wrap whole, and a select whose words are never cut.
+*/
+function layout({ Box, Text, Button, Select }, isTerminal, columns) {
+	const dim = (text) => Text({
+		dimColor: true,
+		size: "footnote",
+		children: [text]
+	});
+	return {
+		/**
+		* The pane's tabs. Every one is a bare label of the same chrome, so the
+		* open one is no wider than the others: the terminal inverts its name,
+		* the desktop underlines it; the others are dim. Rows are cut by the
+		* labels' widths in `columns`, then each may still wrap where a surface
+		* draws wider than its cells.
+		*/
+		tabStrip: (all) => Box({
+			flexDirection: "column",
+			children: tabRows(all, columns).map((row) => Box({
+				flexDirection: "row",
+				flexWrap: "wrap",
+				columnGap: TAB_GAP,
+				children: row.map(({ key, label, isOpen, onPress }) => isOpen ? Button({
+					key,
+					label,
+					plain: true,
+					onPress,
+					children: [Text({
+						...isTerminal ? { inverse: true } : { underline: true },
+						children: [label]
+					})]
+				}) : Button({
+					key,
+					label,
+					plain: true,
+					dimColor: true,
+					onPress
+				}))
+			}))
+		}),
+		/**
+		* What a control acts on, then the control, on one row: the words take
+		* what is left and wrap there, the controls keep their width.
+		*/
+		beside: (subject, ...controls) => Box({
+			flexDirection: "row",
+			flexWrap: "nowrap",
+			alignItems: "flex-start",
+			columnGap: 2,
+			children: [Box({
+				flexGrow: 1,
+				flexShrink: 1,
+				minWidth: 0,
+				children: [subject]
+			}), controls.some(Boolean) && Box({
+				flexDirection: "row",
+				flexShrink: 0,
+				alignItems: "center",
+				columnGap: 2,
+				children: controls
+			})]
+		}),
+		/** Pills on a row; one that does not fit goes whole to the next. */
+		badges: (...pills) => Box({
+			flexDirection: "row",
+			flexWrap: "wrap",
+			alignItems: "center",
+			columnGap: 1,
+			rowGap: "xs",
+			children: pills
+		}),
+		/**
+		* A select of short names after the controls that go with it, and the
+		* chosen option said in full under them, where it can wrap: a select's
+		* option is one line, cut where the pane ends.
+		*/
+		choice: (one, ...before) => {
+			const chosen = one.options.find((option) => option.value === one.value);
+			return Box({
+				flexDirection: "column",
+				gap: "xs",
+				children: [Box({
+					flexDirection: "row",
+					flexWrap: "wrap",
+					alignItems: "center",
+					columnGap: 2,
+					children: [...before, Select({
+						key: one.key,
+						value: one.value,
+						options: one.options.map(({ value, label }) => ({
+							value,
+							label
+						})),
+						onSelect: (value) => void one.onSelect(value)
+					})]
+				}), chosen && dim(chosen.hint)]
+			});
+		}
+	};
+}
+/**
+* The strip of tabs, then the open tab's cards. A count beside a name is of
+* what is pending, not of what merely exists.
+*/
+async function strip($, kit, all) {
+	const { tabStrip, line } = kit;
+	/** A tab's cards, or what it says when it holds none. */
+	const orSay = (one) => one.cards.length > 0 || one.empty === void 0 ? one.cards : [line(one.empty)];
+	const open = (await $.state.get(TAB)).value ?? "inbox";
+	const shown = all.find((one) => one.id === open);
+	return [tabStrip(all.map(({ id, name, count: n }) => ({
+		key: `tab-${id}`,
+		label: n ? `${name} ${n}` : name,
+		isOpen: id === open,
+		onPress: () => $.state.set(TAB, id)
+	}))), ...shown ? orSay(shown) : []];
+}
+// src/panel/history.ts
+/** Where the host keeps the topic whose history the pane shows, and how: by state, or the messages in order. */
+const HISTORY = {
+	plugin: "agent-communication",
+	key: "history"
+};
+/** Messages fetched one by one to make a cut exchange whole, at most, per load. */
+const MAX_FETCHED = 40;
+/** What each chat's open history holds. */
+const loaded = /* @__PURE__ */ new Map();
+/** Fetches the messages a loaded reply names until each exchange shown is whole. */
+async function whole(client, topicId, messages, me) {
+	const all = new Map(messages.map((one) => [one.seq, one]));
+	const tried = /* @__PURE__ */ new Set();
+	for (let fetched = 0; fetched < MAX_FETCHED; fetched += 1) {
+		const next = exchanges([...all.values()], me).missing.find((seq) => !tried.has(seq));
+		if (next === void 0) break;
+		tried.add(next);
+		const page = await client.history(topicId, {
+			before: next + 1,
+			limit: 1
+		});
+		for (const one of page.messages) all.set(one.seq, one);
+	}
+	return [...all.values()];
+}
+/** Reads the newest page, or the page before `before`, with the topic's tasks and decisions; draws the pane again. */
+async function load($, chat, topicId, before) {
+	const { client, directory } = chat;
+	if (!client || !directory) return;
+	const was = loaded.get(chat);
+	const kept = was?.topicId === topicId ? was : void 0;
+	const now = {
+		topicId,
+		messages: kept?.messages ?? [],
+		tasks: kept?.tasks ?? [],
+		decisions: kept?.decisions ?? [],
+		...kept && "older" in kept ? { older: kept.older } : {},
+		...kept?.isPaged ? { isPaged: true } : {},
+		directory,
+		isLoading: true
+	};
+	loaded.set(chat, now);
+	redraw($);
+	try {
+		const [page, tasks, decisions] = await Promise.all([
+			client.history(topicId, {
+				limit: 30,
+				...before ? { before } : {}
+			}),
+			client.tasks(topicId, true),
+			client.decisions(topicId)
+		]);
+		now.messages = await whole(client, topicId, [...now.messages, ...page.messages], directory.me.id);
+		now.tasks = tasks.tasks;
+		now.decisions = decisions.decisions;
+		if (before !== void 0 || !now.isPaged) now.older = olderPage(page.messages, 30);
+		now.isPaged = true;
+		now.problem = void 0;
+	} catch (error) {
+		now.problem = error instanceof Error ? error.message : String(error);
+	} finally {
+		now.isLoading = false;
+		redraw($);
+	}
+}
+/** Opens a topic's history in the pane, by state. */
+async function openHistory($, chat, topicId) {
+	loaded.set(chat, {
+		topicId,
+		messages: [],
+		tasks: [],
+		decisions: [],
+		directory: chat.directory,
+		isLoading: true
+	});
+	await $.state.set(HISTORY, {
+		topic: topicId,
+		view: "state"
+	});
+	await load($, chat, topicId);
+}
+/**
+* Reads from a timer what a drawing found missing. Claude Code cuts the
+* calls a drawing started once a newer drawing replaces it ("ui.render:
+* superseded"), and the pane is drawn again many times a second.
+*/
+function readLater($, chat, data) {
+	data.isLoading = true;
+	setTimeout(() => void load($, chat, data.topicId), 0);
+}
+/** Back to the Topics tab. */
+async function closeHistory($, chat) {
+	loaded.delete(chat);
+	await $.state.set(HISTORY, null);
+	await $.state.set(TAB, "topics");
+}
+/** The "History" press of a topic's card. */
+function historyEntry($, chat, kit, topic) {
+	return kit.Button({
+		key: `history-${topic.id}`,
+		label: "History",
+		onPress: () => openHistory($, chat, topic.id)
+	});
+}
+const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+/** A time as the panel writes it: "14 Dec 10:04 UTC". */
+const when = (iso) => {
+	const date = new Date(iso);
+	return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${iso.slice(11, 16)} UTC`;
+};
+/** Who wrote a message, from the reader's side: their agent, themselves, a colleague or a colleague's agent. */
+const writer = (message, me) => message.sender.id === me ? message.by === "agent" ? "Your agent" : "You" : message.by === "agent" ? `${message.sender.name}'s agent` : message.sender.name;
+const to = (message, me) => message.addressee === null ? "the topic" : message.addressee.id === me ? "you" : message.addressee.name;
+const REPLY = {
+	question: "Question",
+	answer_question: "Question back",
+	final_answer: "Answer",
+	note: "Note",
+	work_request: "Work request",
+	work_result: "Work result"
+};
+/** What a message is, with the result of a work result. */
+const kindOf = (message, exchange) => message.kind === "work_result" ? `Work result: ${exchange?.messages[0]?.work_state ?? "completed"}` : REPLY[message.kind];
+/**
+* The history of the topic the pane shows, or undefined when none is open:
+* the pane then draws its tabs.
+*/
+async function historyView($, chat, directory, kit) {
+	const open = (await $.state.get(HISTORY)).value;
+	if (!open) return void 0;
+	const topic = directory.spaces.flatMap((space) => space.topics).find((one) => one.id === open.topic);
+	if (!topic) return void 0;
+	const me = directory.me.id;
+	const { Text, Button, Progress, column, dim, row, pill, frame, line, card, said, tagOf, addressed } = kit;
+	const tag = tagOf(topic);
+	let data = loaded.get(chat);
+	if (!data || data.topicId !== topic.id) {
+		data = {
+			topicId: topic.id,
+			messages: [],
+			tasks: [],
+			decisions: [],
+			directory,
+			isLoading: false
+		};
+		loaded.set(chat, data);
+		readLater($, chat, data);
+	} else if (data.directory !== directory && !data.isLoading) readLater($, chat, data);
+	const view = topicView({
+		directory,
+		topicId: topic.id,
+		messages: data.messages,
+		tasks: data.tasks,
+		decisions: data.decisions
+	});
+	const isFirstLoad = data.isLoading && data.messages.length === 0;
+	const byState = open.view !== "messages";
+	const section = (title, cards) => cards.length > 0 && [Text({
+		weight: "bold",
+		children: [title]
+	}), ...cards];
+	const stamp = (message) => `${writer(message, me)} to ${to(message, me)} (#${message.seq}) · ${when(message.created_at)}`;
+	/** A message alone: a pending one, a note, a line of the messages in order. */
+	const one = (message, kind, states = []) => said({
+		tag,
+		kind,
+		states,
+		byline: `${stamp(message)}${message.exchange !== null && message.exchange !== message.seq ? ` · on #${message.exchange}` : ""}`,
+		text: message.text,
+		isWhole: true
+	});
+	const statePill = (exchange) => {
+		const first = exchange.messages[0];
+		if (first.kind === "work_request" && first.work_state) return pill(first.work_state, first.work_state === "completed" ? "success" : first.work_state === "failed" ? "error" : "inactive");
+		return {
+			settled: pill("Answered", "success"),
+			waits_on_me: pill("Waits on you", "warning"),
+			i_wait: pill("Waiting", "warning"),
+			open: pill("Open", "inactive")
+		}[exchange.state];
+	};
+	/** An exchange whole: the question or request, then each reply in full with who wrote it and when. */
+	/** An exchange as the transcript draws it, each reply with when it was sent. */
+	const exchangeAsCard = (exchange) => {
+		const [first, ...replies] = exchange.messages;
+		const isMine = first.sender.id === me;
+		const isWork = first.kind === "work_request";
+		return exchangeCard(kit, {
+			tag,
+			kind: isWork ? isMine ? "Work you asked for" : "Work request" : isMine ? "Your question" : "Question",
+			states: [statePill(exchange)],
+			byline: stamp(first),
+			text: first.text,
+			isWhole: true
+		}, replies, me, (reply) => when(reply.created_at));
+	};
+	const taskCard = (task) => card(tag, `Task #${task.id}`, [{
+		open: pill("Open", "inactive"),
+		claimed: pill(`Held by ${task.claimed_by?.name ?? "?"}`, "permission"),
+		done: pill("Done", "success"),
+		cancelled: pill("Cancelled", "inactive")
+	}[task.status]], [
+		line(task.title),
+		task.body !== "" && dim(task.body, 4),
+		dim(`Created by ${task.created_by.name} · ${when(task.created_at)}`)
+	]);
+	const decisionCard = (decision) => card(tag, `Decision #${decision.id}`, [decision.superseded_by !== null && pill(`Replaced by #${decision.superseded_by}`, "inactive")], [
+		line(decision.decision),
+		dim(`Why: ${decision.why}`),
+		decision.set_aside !== "" && dim(`Set aside: ${decision.set_aside}`),
+		decision.supersedes !== null && dim(`Replaces #${decision.supersedes}`),
+		dim(`${decision.decided_by.name} · ${when(decision.decided_at)}`)
+	]);
+	const settledCard = (item) => item.kind === "exchange" ? exchangeAsCard(item.exchange) : item.kind === "note" ? one(item.message, "Note") : item.kind === "task" ? taskCard(item.task) : decisionCard(item.decision);
+	const drafts = chat.drafts.filter((draft) => draft.topicId === topic.id);
+	const waitsOnMe = [...drafts.map((draft) => said({
+		tag,
+		kind: draftKind(draft),
+		states: [draft.by === "person" && pill("Edited by you", "inactive")],
+		byline: addressed(draft),
+		text: draft.text,
+		isWhole: true
+	})), ...view.waitsOnMe.filter((message) => !drafts.some((draft) => draft.seq === message.seq)).map((message) => one(message, message.kind === "work_request" ? "Work request" : message.kind === "answer_question" ? "Question back" : "Question", [message.work_state && pill(message.work_state, "inactive")]))];
+	const bar = row(Button({
+		key: "history-back",
+		label: "Back",
+		onPress: () => closeHistory($, chat)
+	}), Button({
+		key: "history-view",
+		label: byState ? "Messages in order" : "By state",
+		onPress: () => $.state.set(HISTORY, {
+			topic: topic.id,
+			view: byState ? "messages" : "state"
+		})
+	}));
+	const head = row(pill(tag.label, tag.color, true), Text({
+		weight: "semibold",
+		children: ["History"]
+	}));
+	const notice = data.problem ? [frame("error", [line(data.problem, "error")])] : [];
+	if (isFirstLoad) return [
+		bar,
+		head,
+		Progress({ label: `Reading the history of ${topic.name}` })
+	];
+	const paged = data.older === void 0 ? view.timeline : view.timeline.filter((message) => message.seq >= (data.older ?? 0));
+	const loadedSeqs = (byState ? view.timeline : paged).map((message) => message.seq);
+	const foot = column("sm", [data.older !== void 0 ? row(Button({
+		key: "history-older",
+		label: data.isLoading ? "Reading…" : "Older messages",
+		onPress: () => data.isLoading || data.older === void 0 ? void 0 : load($, chat, topic.id, data.older)
+	})) : loadedSeqs.length > 0 && dim("From the topic's first message."), loadedSeqs.length > 0 && dim(`${loadedSeqs.length} messages read, #${Math.min(...loadedSeqs)} to #${Math.max(...loadedSeqs)}.`)]);
+	if (!byState) {
+		const lines = paged.map((message) => one(message, kindOf(message), []));
+		return [
+			bar,
+			head,
+			...notice,
+			foot,
+			dim("Oldest first."),
+			...lines.length > 0 ? lines : [line("No message in this topic yet.")]
+		];
+	}
+	const sections = [
+		section("Waits on you", [...waitsOnMe, ...waitsOnMe.length > 0 ? [row(Button({
+			key: "history-inbox",
+			label: "Open the Inbox",
+			onPress: async () => {
+				await $.state.set(HISTORY, null);
+				await $.state.set(TAB, "inbox");
+			}
+		}))] : []]),
+		section("You wait on", view.iWaitOn.map((message) => one(message, message.kind === "work_request" ? "Work you asked for" : "Your question", [pill(message.work_state ?? "Waiting", "warning")]))),
+		section("Open between others", view.exchanges.filter((exchange) => exchange.state === "open").map(exchangeAsCard)),
+		section("Open tasks", view.openTasks.map(taskCard)),
+		section("Settled, newest first", view.settled.map(settledCard))
+	].filter((shown) => shown !== false);
+	return [
+		bar,
+		head,
+		...notice,
+		...sections.length > 0 ? sections.flat() : [line("Nothing in this topic yet.")],
+		foot
+	];
+}
+// src/panel/inbox.ts
+function inboxCards($, e, chat, kit) {
+	const { Button, Input, dim, row, card, answers, message, draftTag, addressed, review, request } = kit;
+	const owed = undrafted(chat);
+	const reviews = chat.drafts.map((draft) => {
+		const text = typed.get(draft.seq);
+		if (text === void 0) return review(draft);
+		return card(draftTag(draft), draftKind(draft), [], [
+			dim(addressed(draft), 4),
+			Input({
+				key: `draft-${draft.seq}`,
+				placeholder: "Write the reply",
+				rows: rowsFor(text, e.props.bodyColumns - hintColumns(SAVE)),
+				value: draft.text,
+				submitLabel: SAVE,
+				onInput: (now) => void typed.set(draft.seq, now),
+				onSubmit: (now) => void press($, chat, () => saveDraft($, draft, now))()
+			}),
+			row(Button({
+				key: `save-${draft.seq}`,
+				label: "Save",
+				variant: "primary",
+				onPress: press($, chat, () => saveDraft($, draft, typed.get(draft.seq) ?? draft.text))
+			}), Button({
+				key: `cancel-${draft.seq}`,
+				label: "Cancel",
+				onPress: () => {
+					typed.delete(draft.seq);
+					redraw($);
+				}
+			}))
+		]);
+	});
+	const requests = owed.filter(isWaitingWork).map(request);
+	const questions = owed.filter((one) => !isWork(one)).map((question) => message(question, question.kind === "answer_question" ? "Question back" : "Question", from(question), [dim({
+		here: "No reply is drafted yet. Ask your agent to answer.",
+		elsewhere: "The chat you bound to this topic answers it.",
+		nowhere: "No chat of yours answers in this topic. Bind one in Topics."
+	}[answers(question.topic.id)])]));
+	return [
+		...reviews,
+		...requests,
+		...questions
+	];
+}
+// src/panel/tasks.ts
+function taskCards(chat, directory, kit) {
+	const { line, pill, card, tagOf, message } = kit;
+	return [...undrafted(chat).filter((one) => isWork(one) && !isWaitingWork(one)).map((work) => message(work, "Work you accepted", from(work))), ...directory.tasks.map((task) => card(tagOf(task.topic), `Task #${task.id}`, [pill(`yours until ${task.lease_until?.slice(11, 16) ?? "?"} UTC`, "inactive")], [line(task.title)]))];
+}
 // src/panel/topics.ts
 const MODES = [
 	{
@@ -1539,7 +1634,7 @@ const actions = (kit, all) => {
 	return shown.length > 0 && kit.row(...shown);
 };
 /** The names of the people of one role, the person first and said to be them. */
-const named$1 = (people, me) => [...people].sort((a, b) => Number(b.id === me) - Number(a.id === me)).map((one) => one.id === me ? `${one.name} (you)` : one.name);
+const named = (people, me) => [...people].sort((a, b) => Number(b.id === me) - Number(a.id === me)).map((one) => one.id === me ? `${one.name} (you)` : one.name);
 async function topicCards($, chat, client, directory, kit) {
 	const { Button, Text, badges, choice, column, dim, pill, line, card } = kit;
 	const { tagOf, answers } = kit;
@@ -1555,7 +1650,7 @@ async function topicCards($, chat, client, directory, kit) {
 		const tag = tagOf(topic);
 		const foot = actions(extended, topicActions($, extended, space, topic));
 		const mine = topic.members.find((member) => member.id === me);
-		const members = dim(`Members: ${listed(named$1(topic.members, me))}.`);
+		const members = dim(`Members: ${listed(named(topic.members, me))}.`);
 		if (!mine) return {
 			rank: 3,
 			card: card(tag, "", [pill("Not a member", "inactive")], [
@@ -1601,7 +1696,7 @@ async function topicCards($, chat, client, directory, kit) {
 		};
 	};
 	const section = (space) => {
-		const of = (role) => named$1(space.members.filter((member) => member.role === role), me);
+		const of = (role) => named(space.members.filter((member) => member.role === role), me);
 		const [owners, members] = [of("owner"), of("member")];
 		const topics = space.topics.map((topic) => topicCard(space, topic)).sort((a, b) => a.rank - b.rank).map((topic) => topic.card);
 		return column("md", [column("xs", [
@@ -2686,100 +2781,6 @@ function managePane($, e, chat, serverUrl) {
 			]), !mine && !isOwner && line("You are not in this topic and do not own its space."), buttons(done));
 		}
 	}
-}
-// src/rows.ts
-/** What a message is, as the line above its words names it. */
-const KIND = {
-	question: "Question",
-	answer_question: "Question back",
-	final_answer: "Answer",
-	note: "Note",
-	work_request: "Work request",
-	work_result: "Result"
-};
-/** Who sent a message, from the side of the person `me`: their own agent, or the colleague as a frame names them. */
-const sentBy = (message, me) => message.sender.id === me ? message.by === "agent" ? "your agent" : "you" : whoSent(message);
-/**
-* One exchange as a card: what opened it, then every reply in it, oldest
-* first, each with what it is, who sent it, its number, and its words whole,
-* as they were sent. `me` is the person's id, so their own replies say so.
-* The `ask` card of the transcript; the panel's history of a topic can draw
-* an exchange with it too.
-*/
-function exchangeCard(kit, opening, replies, me) {
-	return kit.said({
-		...opening,
-		more: replies.map((one) => kit.Box({
-			flexDirection: "column",
-			marginTop: 1,
-			children: [kit.dim(`${KIND[one.kind]} from ${sentBy(one, me)} (#${one.seq})`), kit.Text({ children: [one.text] })]
-		}))
-	});
-}
-/** Whether a call's row and its result's are the mod's to draw. */
-const isCard = (chat, row) => (row.tool === TOOLS.ask || row.tool === TOOLS.reply) && !row.isErrored && !row.isExpanded && chat.directory !== void 0;
-/** The topic and the colleague an `ask` names, read as the tool reads them; undefined where it no longer finds them. */
-function named(directory, input) {
-	try {
-		const { topic } = findTopic(directory, text(input.topic));
-		return {
-			topic,
-			to: findMember(directory, topic, text(input.to))
-		};
-	} catch {
-		return;
-	}
-}
-/** The agent's `ask` or `reply` as a card; undefined for a row that is not the mod's to draw. */
-function toolRow($, e, chat) {
-	const { directory } = chat;
-	if (!directory || !isCard(chat, e.props) || e.props.isInterrupted) return void 0;
-	const input = e.props.input;
-	const kit = cards($, e, chat);
-	const { Box, review, pill, dim, tagOf } = kit;
-	const me = directory.me.id;
-	const arrived = chat.arrived.filter((one) => one.addressee?.id === me);
-	const row = (...children) => {
-		const column = Box({
-			flexDirection: "column",
-			gap: "md",
-			children
-		});
-		return e.surface === "terminal" ? Box({
-			marginTop: 1,
-			paddingLeft: 2,
-			children: [column]
-		}) : column;
-	};
-	if (e.props.tool === TOOLS.reply) {
-		const seq = input.to_message;
-		const draft = chat.drafts.find((one) => one.seq === seq);
-		const status = draft ? void 0 : e.props.isRunning ? dim(`Writing the reply to message #${seq}`) : dim(directory.owed.some((one) => one.seq === seq) ? `The reply drafted to message #${seq} was discarded.` : `Reply to message #${seq} sent.`);
-		const asked = arrived.find((one) => one.seq === seq) ?? directory.owed.find((one) => one.seq === seq);
-		return row(asked && exchangeCard(kit, {
-			tag: tagOf(asked.topic),
-			kind: KIND[asked.kind],
-			byline: `From ${sentBy(asked, me)} (#${asked.seq})`,
-			text: asked.text,
-			isWhole: true
-		}, [], me), draft ? review(draft) : status);
-	}
-	const asked = named(directory, input);
-	const seq = askedSeq(e.props.output);
-	const waits = directory.awaited.find((one) => one.seq === seq || one.exchange === seq);
-	const asksBack = directory.owed.some((one) => one.exchange === seq && one.kind === "answer_question");
-	const isWork = input.work === true;
-	return row(exchangeCard(kit, {
-		tag: tagOf(asked?.topic ?? { name: text(input.topic) }),
-		kind: isWork ? "Work you asked for" : "Your question",
-		states: [seq === void 0 ? dim("Sending") : waits?.work_state ? pill(waits.work_state, "inactive") : waits ? pill("Waiting", "warning") : asksBack ? pill("Asked back", "warning") : pill(isWork ? "Closed" : "Answered", "success")],
-		byline: `To ${asked?.to.name ?? text(input.to)}${seq === void 0 ? "" : ` (#${seq})`}`,
-		text: text(input.text)
-	}, seq === void 0 ? [] : arrived.filter((one) => one.exchange === seq && one.seq !== seq), me));
-}
-/** Nothing under a call drawn as a card, which says what its result does; undefined for any other result. */
-function resultRow($, e, chat) {
-	return isCard(chat, e.props) ? $.ui.resolve(e).Box({}) : void 0;
 }
 // src/register.ts
 let serverUrl = "";
