@@ -194,7 +194,8 @@ export function managePane(
 	serverUrl: string,
 ): RenderElement {
 	const kit = cards($, e, chat);
-	const { Text, Button, Input, Select, column, dim, row, frame, line } = kit;
+	const { Text, Button, Input, column, dim, row, frame, line, beside, choice } =
+		kit;
 	const open = forms.get(chat);
 	const { client, directory } = chat;
 	const width = e.props.bodyColumns;
@@ -450,13 +451,13 @@ export function managePane(
 								space.name,
 								() => client.removeSpaceMember(space.id, person.id),
 							)
-						: row(
+						: beside(
 								Text({
 									children: [
 										person.id === me.id ? `${person.name} (you)` : person.name,
+										` · ${person.role}`,
 									],
 								}),
-								dim(person.role),
 								isOwner &&
 									person.id !== me.id &&
 									!(person.role === "owner" && owners.length === 1) &&
@@ -550,12 +551,20 @@ export function managePane(
 				}),
 				column("xs", [
 					dim("Who is in it"),
-					Select({
+					choice({
 						key: "topic-who",
 						value: open.everyone ? "everyone" : "chosen",
 						options: [
-							{ value: "everyone", label: "Everyone in the space" },
-							{ value: "chosen", label: "People I choose" },
+							{
+								value: "everyone",
+								label: "Everyone",
+								hint: "Everyone in the space, and whoever joins it later.",
+							},
+							{
+								value: "chosen",
+								label: "Chosen people",
+								hint: "You and the people you press below.",
+							},
 						],
 						onSelect: (picked) => {
 							open.everyone = picked === "everyone";
