@@ -265,6 +265,48 @@ test(
 );
 
 test(
+	"manage invite says whether the email went, and that a failed one leaves the invitation",
+	OPTIONS,
+	async ($, on) => {
+		const server = world(on);
+		session(on);
+		on("tool.call", { tool: "AskUserQuestion" }, (_$, e) => {
+			const [{ question }] = e.questions as [{ question: string }];
+			return { result: { answers: { [question]: "Invite" } } };
+		});
+		server.answer = ({ method, path, body }) => {
+			if (method !== "POST" || !path.endsWith("/invitations")) return undefined;
+			const { email } = body as { email: string };
+			return {
+				status: 201,
+				body: email.startsWith("carla")
+					? { status: "added", email: "none" }
+					: {
+							status: "invited",
+							email: email.startsWith("dina") ? "not_sent" : "sent",
+						},
+			};
+		};
+		const invite = async (email: string) =>
+			(
+				await $.tool.run(
+					call("manage", { action: "invite", space: "Team", email }),
+				)
+			).result;
+
+		expect(await invite("bruno@example.test")).toBe(
+			'bruno@example.test may now sign in and joins "Team" at the first sign-in. An email with how to join was sent to them.',
+		);
+		expect(await invite("carla@example.test")).toBe(
+			'carla@example.test had an account and is now a member of "Team".',
+		);
+		expect(await invite("dina@example.test")).toBe(
+			"dina@example.test may now sign in and joins \"Team\" at the first sign-in. The email with how to join could not be sent: the server's mail failed. The invitation stands: tell them the server's address yourself, or invite them again later to send the email again.",
+		);
+	},
+);
+
+test(
 	"a task is claimed for this chat, whose completed turns keep it; a decision is recorded only when the person confirms",
 	OPTIONS,
 	async ($, on) => {

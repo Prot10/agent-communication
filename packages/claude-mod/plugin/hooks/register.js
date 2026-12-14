@@ -678,6 +678,15 @@ async function bindChat($, chat, topicRef) {
 	return `This chat now answers for your user in "${topic.name}".`;
 }
 const bind = ($, chat, input) => bindChat($, chat, text(input.topic));
+/**
+* What an invitation did, for the agent and for the panel, which knows the
+* server's address. A failed email leaves the invitation in place.
+*/
+function invited(email, space, answer, serverUrl) {
+	if (answer.status === "added") return `${email} had an account and is now a member of "${space}".`;
+	const may = `${email} may now sign in${serverUrl ? ` to ${serverUrl}` : ""} and joins "${space}" at the first sign-in.`;
+	return answer.email === "sent" ? `${may} An email with how to join was sent to them.` : `${may} The email with how to join could not be sent: the server's mail failed. The invitation stands: tell them ${serverUrl ? `the address ${serverUrl}` : "the server's address"} yourself, or invite them again later to send the email again.`;
+}
 const manage = async ($, chat, input) => {
 	const { client, directory } = await directoryOf($, chat);
 	const space = () => {
@@ -693,8 +702,8 @@ const manage = async ($, chat, input) => {
 		case "invite": {
 			const target = space();
 			if (!await confirmed($, `Let ${text(input.email)} sign in and join the space "${target.name}"?`, "Invite")) return NOT_CONFIRMED;
-			const { status } = await client.invite(target.id, text(input.email));
-			return status === "added" ? `${text(input.email)} had an account and is now a member of "${target.name}".` : `${text(input.email)} may now sign in and will be a member of "${target.name}". No email is sent: tell them the server's address.`;
+			const answer = await client.invite(target.id, text(input.email));
+			return invited(text(input.email), target.name, answer);
 		}
 		case "create_topic": {
 			const target = space();
@@ -2656,11 +2665,11 @@ function managePane($, e, chat, serverUrl) {
 			const invite = () => act($, chat, async (o) => {
 				const email = value(o, "invite-email").trim();
 				if (!email) throw new Error("Type an email address first.");
-				const { status } = await client.invite(space.id, email);
+				const answer = await client.invite(space.id, email);
 				o.pending = void 0;
 				o.typed.delete("invite-email");
 				o.round += 1;
-				return status === "added" ? `${email} had an account: they are now a member of "${space.name}".` : `${email} may now sign in to ${serverUrl}, and joins "${space.name}" at the first sign-in. No email was sent: tell them the address.`;
+				return invited(email, space.name, answer, serverUrl);
 			});
 			const owners = space.members.filter((one) => one.role === "owner");
 			const members = space.members.filter((one) => one.role !== "owner");
@@ -2668,7 +2677,7 @@ function managePane($, e, chat, serverUrl) {
 				placeholder: "name@example.com",
 				submitLabel: "invite",
 				onSubmit: invite
-			}), effect(email ? `Lets ${email} sign in and join "${space.name}". No email is sent: give them the address ${serverUrl}.` : `Type the address of a person to invite to "${space.name}".`), buttons(Button({
+			}), effect(email ? `Lets ${email} sign in and join "${space.name}", and emails them how to join ${serverUrl}.` : `Type the address of a person to invite to "${space.name}".`), buttons(Button({
 				key: "invite-send",
 				label: "Invite",
 				variant: "primary",

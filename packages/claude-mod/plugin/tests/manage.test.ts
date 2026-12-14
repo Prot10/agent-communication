@@ -135,7 +135,13 @@ test(
 				if (!email.startsWith("carla")) invited.push(email);
 				return {
 					status: 201,
-					body: { status: email.startsWith("carla") ? "added" : "invited" },
+					// Carla has an account; the email to Dina fails.
+					body: email.startsWith("carla")
+						? { status: "added", email: "none" }
+						: {
+								status: "invited",
+								email: email.startsWith("dina") ? "not_sent" : "sent",
+							},
 				};
 			}
 			if (method === "GET" && path.endsWith("/invitations"))
@@ -192,10 +198,16 @@ test(
 		expect(
 			await shows(
 				pane,
-				`Lets bruno@example.test sign in and join "Payments". No email is sent: give them the address ${SERVER}.`,
+				`Lets bruno@example.test sign in and join "Payments", and emails them how to join ${SERVER}.`,
 			),
 		).toBe(true);
 		await pane.input({ key: "invite-email-1", text: "bruno@example.test" });
+		expect(
+			await shows(
+				pane,
+				`bruno@example.test may now sign in to ${SERVER} and joins "Payments" at the first sign-in. An email with how to join was sent to them.`,
+			),
+		).toBe(true);
 		await pane.input({ key: "invite-email-2", text: "carla@example.test" });
 		expect(
 			server
@@ -208,15 +220,24 @@ test(
 		expect(
 			await shows(
 				pane,
-				'carla@example.test had an account: they are now a member of "Payments".',
+				'carla@example.test had an account and is now a member of "Payments".',
+			),
+		).toBe(true);
+		// A failed email is said, and the invitation is kept.
+		await pane.input({ key: "invite-email-3", text: "dina@example.test" });
+		expect(
+			await shows(
+				pane,
+				`dina@example.test may now sign in to ${SERVER} and joins "Payments" at the first sign-in. The email with how to join could not be sent: the server's mail failed. The invitation stands: tell them the address ${SERVER} yourself, or invite them again later to send the email again.`,
 			),
 		).toBe(true);
 		// The pending list is the server's, read again after each invitation.
 		expect(server.sent("GET", `/v1/spaces/${SPACE}/invitations`).length).toBe(
-			3,
+			4,
 		);
-		expect(await shows(pane, "Pending (1)")).toBe(true);
+		expect(await shows(pane, "Pending (2)")).toBe(true);
 		expect(await shows(pane, "bruno@example.test")).toBe(true);
+		expect(await shows(pane, "dina@example.test")).toBe(true);
 		expect(await shows(pane, "invited by you · 14 Dec 10:05 UTC")).toBe(true);
 		expect(await shows(pane, /^carla@example\.test$/)).toBe(false);
 
