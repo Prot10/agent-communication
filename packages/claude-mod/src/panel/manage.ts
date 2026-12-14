@@ -8,6 +8,7 @@
 // takes a second press that names who leaves what.
 import type {
 	DirectoryResponse,
+	Invitation,
 	Space,
 	Topic,
 	TopicMember,
@@ -23,6 +24,7 @@ import {
 } from "../chat.ts";
 import { cards } from "../panel.ts";
 import { bindChat, listed } from "../tools.ts";
+import { when } from "./history.ts";
 import { hintColumns, rowsFor } from "./layout.ts";
 import type { TopicsKit } from "./topics.ts";
 
@@ -34,6 +36,18 @@ type Form =
 	| { kind: "edit"; topicId: string };
 
 type Person = { id: string; name: string };
+
+/** A space's invitations as last read from the server: an owner's only. */
+type Pending = {
+	spaceId: string;
+	/**
+	 * The space's member count when read. A sign-in that ends an invitation
+	 * adds a member, so when the directory has another count the list is read again.
+	 */
+	members: number;
+	list?: Invitation[];
+	problem?: string;
+};
 
 /** The form a chat has open, with what its fields hold: a press does not carry a field, so it reads them here. */
 type Open = {
@@ -50,19 +64,10 @@ type Open = {
 	said?: { text: string; isError: boolean };
 	/** The topic the last press created: binding this chat to it is offered. */
 	created?: { id: string; name: string };
+	pending?: Pending;
 };
 
 const forms = new Map<Chat, Open>();
-
-/**
- * The addresses invited from this panel, by space, with what the server
- * answered. No route lists a space's invitations yet (issue 38): an address
- * with no account stays out of the directory until its first sign-in.
- */
-const invited = new Map<
-	string,
-	{ email: string; status: "added" | "invited" }[]
->();
 
 const SAVE_FIELD = "keep";
 
@@ -146,6 +151,41 @@ async function act(
 		};
 		redraw($);
 	}
+}
+
+/**
+ * The invitations of a space the person owns, read once per form and again
+ * when the space's members change; a member is not shown them (the server refuses).
+ */
+function pendingOf(
+	$: $,
+	chat: Chat,
+	open: Open,
+	space: Space,
+): Pending | undefined {
+	const { client } = chat;
+	if (space.my_role !== "owner" || !client) return undefined;
+	const known = open.pending;
+	if (known?.spaceId === space.id && known.members === space.members.length)
+		return known;
+	const pending: Pending = {
+		spaceId: space.id,
+		members: space.members.length,
+	};
+	open.pending = pending;
+	client
+		.invitations(space.id)
+		.then(
+			({ invitations }) => {
+				pending.list = invitations;
+			},
+			(error) => {
+				pending.problem =
+					error instanceof Error ? error.message : String(error);
+			},
+		)
+		.finally(() => redraw($));
+	return pending;
 }
 
 /** A form's field, as typed so far; the value it was opened with when untouched. */
@@ -306,6 +346,36 @@ export function managePane(
 			),
 		]);
 
+	/** An owner's: the addresses invited to the space that have not signed in yet. */
+	const pendingList = (space: Space) => {
+		const pending = pendingOf($, chat, open, space);
+		if (!pending) return false;
+		const { list, problem } = pending;
+		return column("xs", [
+			Text({
+				weight: "semibold",
+				children: [list ? `Pending (${list.length})` : "Pending"],
+			}),
+			problem
+				? line(problem, "error")
+				: !list
+					? dim("Reading the invitations…")
+					: list.length === 0
+						? dim("No address is waiting to join.")
+						: dim(
+								"Invited, not signed in yet: each joins as a member at the first sign-in.",
+							),
+			...(list ?? []).map((one) =>
+				column(0, [
+					Text({ children: [one.email] }),
+					dim(
+						`invited by ${one.invited_by.id === me.id ? "you" : one.invited_by.name} · ${when(one.created_at)}`,
+					),
+				]),
+			),
+		]);
+	};
+
 	switch (form.kind) {
 		case "space": {
 			const name = value(open, "space-name").trim();
@@ -356,19 +426,14 @@ export function managePane(
 					const email = value(o, "invite-email").trim();
 					if (!email) throw new Error("Type an email address first.");
 					const { status } = await client.invite(space.id, email);
-					invited.set(space.id, [
-						...(invited.get(space.id) ?? []).filter(
-							(one) => one.email !== email,
-						),
-						{ email, status },
-					]);
+					// Read again: the address is pending now, or a member.
+					o.pending = undefined;
 					o.typed.delete("invite-email");
 					o.round += 1;
 					return status === "added"
 						? `${email} had an account: they are now a member of "${space.name}".`
 						: `${email} may now sign in to ${serverUrl}, and joins "${space.name}" at the first sign-in. No email was sent: tell them the address.`;
 				});
-			const sent = invited.get(space.id) ?? [];
 			const owners = space.members.filter((one) => one.role === "owner");
 			const members = space.members.filter((one) => one.role !== "owner");
 			return page(
@@ -396,25 +461,15 @@ export function managePane(
 					done,
 				),
 				column("xs", [
-					Text({ weight: "semibold", children: ["Joined"] }),
+					Text({
+						weight: "semibold",
+						children: [`Joined (${space.members.length})`],
+					}),
 					dim(
 						`Owners: ${listed(owners.map((one) => one.name))}.${members.length > 0 ? ` Members: ${listed(members.map((one) => one.name))}.` : ""}`,
 					),
 				]),
-				sent.length > 0 &&
-					column("xs", [
-						Text({ weight: "semibold", children: ["Invited from this panel"] }),
-						...sent.map((one) =>
-							dim(
-								one.status === "added"
-									? `${one.email}: had an account, joined at once`
-									: `${one.email}: pending, joins at the first sign-in`,
-							),
-						),
-						dim(
-							"Addresses invited elsewhere or earlier are not listed until they sign in.",
-						),
-					]),
+				pendingList(space),
 			);
 		}
 
@@ -435,8 +490,13 @@ export function managePane(
 				dim(
 					isOwner
 						? "Remove takes a person out of the space and of all its topics, and unbinds their chats there. A space keeps at least one owner."
-						: "Only an owner of the space can invite or remove a person.",
+						: "Only an owner of the space can invite or remove a person, or see the addresses invited that have not joined yet.",
 				),
+				isOwner &&
+					Text({
+						weight: "semibold",
+						children: [`Joined (${space.members.length})`],
+					}),
 				...space.members.map((person) =>
 					removing?.id === person.id
 						? removal(
@@ -472,6 +532,7 @@ export function managePane(
 									}),
 							),
 				),
+				pendingList(space),
 				buttons(
 					isOwner &&
 						Button({

@@ -36,6 +36,7 @@ const id = (n: number) =>
 const BRUNO = { id: id(0xb2), name: "Bruno" };
 const CARLA = { id: id(0xc3), name: "Carla" };
 const SPACE = id(0x51);
+const ALICE_REF = { id: ALICE.id, name: ALICE.name };
 const TOPIC = id(0x71);
 
 const member = (
@@ -124,16 +125,28 @@ test(
 			return { result: { answers: { [question]: "Bind" } } };
 		});
 		server.directory = directory();
+		// What the server keeps of an invitation: the address had no account.
+		const invited: string[] = [];
 		server.answer = ({ method, path, body }) => {
 			if (method === "POST" && path === "/v1/spaces")
 				return { status: 201, body: { id: SPACE } };
-			if (method === "POST" && path.endsWith("/invitations"))
+			if (method === "POST" && path.endsWith("/invitations")) {
+				const { email } = body as { email: string };
+				if (!email.startsWith("carla")) invited.push(email);
 				return {
 					status: 201,
+					body: { status: email.startsWith("carla") ? "added" : "invited" },
+				};
+			}
+			if (method === "GET" && path.endsWith("/invitations"))
+				return {
+					status: 200,
 					body: {
-						status: (body as { email: string }).email.startsWith("carla")
-							? "added"
-							: "invited",
+						invitations: invited.map((email) => ({
+							email,
+							invited_by: ALICE_REF,
+							created_at: "2026-12-14T10:05:00.000Z",
+						})),
 					},
 				};
 			if (method === "POST" && path.endsWith("/topics"))
@@ -169,6 +182,8 @@ test(
 
 		// It goes on to the invitations of the new space.
 		expect(await shows(pane, "Invite to Payments")).toBe(true);
+		expect(await shows(pane, "Pending (0)")).toBe(true);
+		expect(await shows(pane, "No address is waiting to join.")).toBe(true);
 		await pane.input({
 			key: "invite-email-1",
 			text: "bruno@example.test",
@@ -196,15 +211,14 @@ test(
 				'carla@example.test had an account: they are now a member of "Payments".',
 			),
 		).toBe(true);
-		expect(
-			await shows(
-				pane,
-				"bruno@example.test: pending, joins at the first sign-in",
-			),
-		).toBe(true);
-		expect(
-			await shows(pane, "carla@example.test: had an account, joined at once"),
-		).toBe(true);
+		// The pending list is the server's, read again after each invitation.
+		expect(server.sent("GET", `/v1/spaces/${SPACE}/invitations`).length).toBe(
+			3,
+		);
+		expect(await shows(pane, "Pending (1)")).toBe(true);
+		expect(await shows(pane, "bruno@example.test")).toBe(true);
+		expect(await shows(pane, "invited by you · 14 Dec 10:05 UTC")).toBe(true);
+		expect(await shows(pane, /^carla@example\.test$/)).toBe(false);
 
 		// Both joined; back on the panel, the space's presses open a topic.
 		server.directory = directory({ people: [BRUNO, CARLA] });
@@ -364,12 +378,30 @@ test(
 							message: "A space keeps at least one owner.",
 						},
 					}
-				: undefined;
+				: method === "GET" && path.endsWith("/invitations")
+					? {
+							status: 200,
+							body: {
+								invitations: [
+									{
+										email: "dora@example.test",
+										invited_by: BRUNO,
+										created_at: "2026-12-13T09:30:00.000Z",
+									},
+								],
+							},
+						}
+					: undefined;
 		await $.session.start(START);
 		await server.clock.settle();
 		const pane = await $.ui.mount(PANE);
 		await pane.press({ key: "tab-topics" });
 		await pane.press({ key: `members-${SPACE}` });
+		// Joined from the directory, pending from the server's invitations.
+		expect(await shows(pane, "Joined (3)")).toBe(true);
+		expect(await shows(pane, "Pending (1)")).toBe(true);
+		expect(await shows(pane, "dora@example.test")).toBe(true);
+		expect(await shows(pane, "invited by Bruno · 13 Dec 09:30 UTC")).toBe(true);
 		// The only owner cannot be removed: no press is drawn for them.
 		expect(await keys(pane)).not.toContain(`remove-${ALICE.id}`);
 		await pane.press({ key: `remove-${CARLA.id}` });
@@ -420,11 +452,46 @@ test(
 		expect(
 			await shows(
 				pane,
-				"Only an owner of the space can invite or remove a person.",
+				"Only an owner of the space can invite or remove a person, or see the addresses invited that have not joined yet.",
 			),
 		).toBe(true);
+		// The server refuses a member the invitations: the panel does not ask.
+		expect(server.sent("GET", `/v1/spaces/${SPACE}/invitations`)).toEqual([]);
+		expect(await shows(pane, /^Pending/)).toBe(false);
 		expect(
 			(await keys(pane)).filter((key) => key.startsWith("remove-")),
 		).toEqual([]);
+	},
+);
+
+test(
+	"an owner reads why the invitations could not be listed, in the Members form",
+	OPTIONS,
+	async ($, on) => {
+		const server = world(on);
+		session(on);
+		server.directory = directory({ people: [BRUNO] });
+		server.answer = ({ method, path }) =>
+			method === "GET" && path.endsWith("/invitations")
+				? {
+						status: 403,
+						body: {
+							error: "owners_only",
+							message: "Only an owner of the space can do this.",
+						},
+					}
+				: undefined;
+		await $.session.start(START);
+		await server.clock.settle();
+		const pane = await $.ui.mount(PANE);
+		await pane.press({ key: "tab-topics" });
+		await pane.press({ key: `members-${SPACE}` });
+		await server.clock.settle();
+		const refusal = await pane.find({
+			type: "Text",
+			text: "Only an owner of the space can do this.",
+		});
+		expect(refusal?.props.color).toBe("error");
+		expect(await shows(pane, "Joined (2)")).toBe(true);
 	},
 );
