@@ -444,6 +444,37 @@ test(
 );
 
 test(
+	"the result of accepted work stands under the work request it ends, also once it is sent",
+	OPTIONS,
+	async ($, on) => {
+		const server = world(on);
+		session(on);
+		server.directory = directory({ mode: "automatic", owed: [WORK] });
+		await $.session.start(START);
+		await server.clock.settle();
+		// The panel's Accept submits the work frame; the turn it starts names the request.
+		await $.turn.start({
+			text: `Agent Communication message #20 · work request from Bob's agent · topic "general"\n\n${WORK.text}\n\nYour user accepted this request.`,
+			turnId: "t1",
+		});
+		server.directory = directory({ mode: "automatic" });
+		const input = {
+			to_message: 20,
+			kind: "work_result",
+			outcome: "completed",
+			text: "Bumped.",
+		};
+		const { result } = await $.tool.call(call("reply", input));
+		const sent = await $.ui.mount(row("reply", input, { output: result }));
+		expect(await shows(sent, "Work request")).toBe(true);
+		expect(await shows(sent, "From Bob's agent (#20)")).toBe(true);
+		expect(await shows(sent, WORK.text)).toBe(true);
+		expect(await shows(sent, "Reply to message #20 sent.")).toBe(true);
+		await $.turn.complete(turnEnd("t1"));
+	},
+);
+
+test(
 	"a drafted reply stands in the transcript where it was written, with its presses, and then says what became of it",
 	OPTIONS,
 	async ($, on) => {

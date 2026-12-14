@@ -67,7 +67,7 @@ async function recall($: $, chat: Chat): Promise<void> {
 }
 
 /** Keeps a message that reached the chat, and draws its card again. */
-async function keep($: $, chat: Chat, message: Message): Promise<void> {
+export async function keep($: $, chat: Chat, message: Message): Promise<void> {
 	adding(chat, [message]);
 	redraw($);
 	await $.store.set(arrivedKey(message), message);

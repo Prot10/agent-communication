@@ -1,13 +1,13 @@
 // The mod's entry: every hook is registered here, directly, as
 // `claude plugin validate` asks.
-import { answeringSeq } from "@agentcomm/client-core";
+import { answeringSeq, framedSeq } from "@agentcomm/client-core";
 import type { On, PluginOptions } from "claude-code";
 import { type $, type Chat, chatOf, PANE } from "./chat.ts";
 import { closeGate, gateOf, openGate, READ_ONLY, refusal } from "./gate.ts";
 import { forgetForm, hasForm, managePane } from "./panel/manage.ts";
 import { band, hint, openPane, pane } from "./panel.ts";
 import { resultRow, toolRow } from "./rows.ts";
-import { connect } from "./sync.ts";
+import { connect, keep } from "./sync.ts";
 import {
 	ANSWERING,
 	fullName,
@@ -69,6 +69,11 @@ export function register(on: On, options: PluginOptions) {
 			chat.answering.turnId = e.turnId;
 			chat.loop?.delivered(seq);
 		}
+		// A work request the person accepted reaches the chat here, not through
+		// the sync loop: kept, so the card of its result still shows it.
+		const framed = framedSeq(e.text);
+		const owed = chat?.directory?.owed.find((one) => one.seq === framed);
+		if (chat && owed) await keep($, chat, owed).catch(() => {});
 		return next(e);
 	}).catch(async ($, e, next) => {
 		if (e.agentId === undefined) await closeGate($, e.turnId, 0);
