@@ -20,7 +20,7 @@ description: Change the Claude Code plugin of Agent Communication (packages/clau
 | `panel.ts` | The band above the prompt, the pane (its whole-pane states, then the tabs from `panel/`), the hint line, and `cards`: the cards and presses they share with the transcript |
 | `panel/layout.ts` | The tab strip over the open tab (`strip`, `TAB`), and the sizes of a field (`rowsFor`, `hintColumns`, `SAVE`) |
 | `panel/inbox.ts`, `waiting.ts`, `topics.ts`, `tasks.ts`, `account.ts` | One tab each: its cards, drawn from `cards` and the presses of `panel.ts` |
-| `rows.ts` | The agent's `ask` and `reply` calls as cards in the transcript |
+| `rows.ts` | The agent's `ask` and `reply` calls as cards in the transcript; `exchangeCard`, an exchange as one card |
 | `../client-core/src/frames.ts` | The text a message arrives in |
 
 ## Rules that are decisions
@@ -114,8 +114,8 @@ Andrea: what the main chat shows besides the pane must be clear and actionable, 
 | Surface | What the mod draws there | Presses |
 |---|---|---|
 | Band (`AbovePrompt`) | The first thing to settle as its card, cut to three lines: a draft, else a work request this chat answers; under it the counts when more waits. Nothing while the pane is shown (`$.ui.panes()`) | Send, Edit (opens the pane on the field), Discard; Accept, Decline; Open panel |
-| Transcript, `ToolUse` of `ask` | The Waiting tab's card: "Your question", `Waiting` then `Answered` (the number is read back from the tool's answer with `askedSeq`) | None |
-| Transcript, `ToolUse` of `reply` | The draft's card while the draft exists, then one dim line: sent, or discarded | Send, Edit, Discard |
+| Transcript, `ToolUse` of `ask` | `exchangeCard` in `rows.ts`: the Waiting tab's card, "Your question", `Waiting`, `Asked back` or `Answered` (the number is read back from the tool's answer with `askedSeq`), then each reply of the exchange that reached the chat, whole, with who sent it and its number (issue 27) | None |
+| Transcript, `ToolUse` of `reply` | The colleague's question it answers, whole, when the chat holds it; under it the draft's card while the draft exists, then one dim line: sent, or discarded | Send, Edit, Discard |
 | Transcript, `ToolResult` of both | An empty Box: the card says what the result says | |
 | Toast (`$.ui.toast`) and `$.ui.notify` | `announce` in `chat.ts`: an answer or a result arrived, a work request this chat answers, a draft waits. The notification is skipped when `$.state.get({ plugin: "engine", key: "focus" })` says `focused` | A toast is text only |
 | Hint line (`PromptHint`, `tail`) | "Agent Communication: waiting on Bea and Luca" | None; the terminal alone draws a `tail` |
@@ -147,6 +147,7 @@ What the declarations of 2.1.337 give outside the pane, with their lines in `.to
 ## Lessons
 
 - 6 Dec 2026: **a mod cannot draw the row of its own prompt.** For the `UserMessage` row of a text the mod sent with `$.prompt.submit`, Claude Code 2.1.337 skips that mod's `ui.render` hooks, at the submit and at every later redraw; the debug log says `ui.render skipped: re-entry (the plugin's own code raised it; origin agent-communication)`. The person's own prompts and the tool rows reach the same hooks. So a colleague's message stays the frame the agent reads. Ways out, none taken: a `Placed` row beside the frame (it would say the message twice), a shorter frame with the handling rules in a `$.session.append` row (changes client-core and what the security notes say of the frame).
+- 14 Dec 2026: **still true in 2.1.341 and 2.1.347.** Their declarations of `UserMessage` are the same as 2.1.337's, and both binaries still hold the `re-entry (the plugin's own code raised it ...)` skip. In the code of 2.1.337 the skip takes all of a plugin's hooks when the plugin's code outside a hook raised the event, as the sync loop's `$.prompt.submit` is, and only the calling hook when a hook raised it; whether a prompt submitted from inside a hook keeps that for its row's later draws was not tried. A colleague's words are therefore shown in the `ask` and `reply` cards, from the messages `sync.ts` keeps (`message:<seq>` in `$.store`).
 - 6 Dec 2026: `$.ui.status` is not a quiet label: the terminal draws it in the warning colour behind a warning sign and the plugin's name, and it stays after a hot reload until the session ends. The quiet place is `tail` on `PromptHint`.
 - 6 Dec 2026: a row of the transcript the mod draws needs its own blank line above and two columns of indent on the terminal (`marginTop: 1`, `paddingLeft: 2`), or it sticks to the row before and to the left edge. The result's row is a separate site, `ToolResult`: an empty Box takes it away.
 - 6 Dec 2026: a button in the transcript takes no key, and the terminal outside fullscreen has no pointer: there the band is where the person presses (ctrl+x tab, Tab, Enter). Rows already printed were drawn again at a resize, not when the mod was rebuilt.
