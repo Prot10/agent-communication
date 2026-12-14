@@ -37,6 +37,8 @@ On 14 Dec 2026 a machine was linked for real (issue 29): the server of the check
 
 On 14 Dec 2026 the Topics tab's spaces (#33) were looked at in Claude Code 2.1.337 inside tmux, against a server from the checkout with four people linked through the real sign-in flow. Ada owns a space with two topics and is a member of an empty one; Cleo owns the empty one and is a member of the other, and is in only one of its topics; Dan is in the empty one alone. Ada, Cleo and Dan were each seen docked at 39 columns in a 110-column window, and Ada also inline in a 50-column one. Each space showed its name, "Your role: owner" or "member", its owners and members with the person marked "(you)", then its topics, each naming its members, or "No topic in this space yet." Names wrap by words in the dock. On the terminal a section is set apart from the next by one blank row, the same as between two cards, and by its bold name.
 
+Also on 14 Dec 2026 the forms of #23 were used the same way, against a server from the checkout on an empty database, by one person with no agent: from the empty Topics tab, New space, then Invite for two addresses, which signed in through the real flow (the codes read from the mail catcher) and joined; New topic for chosen people, then Bind this chat through its consent prompt; Edit: the person's card, a rename, may request work, add a member, remove one (second press); Members: remove a person from the space (second press). After each press the server's directory said the same as the form. Docked at 39 columns in a 110-column window, and inline in a 60-column one. Found there, and by no test: a second pane opened from a press inside the panel stays behind it as a tab of the dock (Claude Code 2.1.337 raises a pane only over an empty prompt), so a form takes the panel's place. Once in the terminal the agent's `manage` `create_space` showed its prompt at the first call; "did not confirm" came only after Cancel. The captures are in the pull request.
+
 ## Review
 
 A second agent read the gate, the delivery and the server's rules without the author's notes (6 Dec 2026). Fixed after it, each with a test unless marked:
@@ -73,5 +75,7 @@ The Mac's DNS servers did not answer that day. The base images were fetched from
 - `/clear`, a resumed chat and a second machine of the same person with the product mod.
 - The Topics tab's spaces in the desktop app's pane docked at the side (about 370 px) and inline: only the terminal was looked at.
 - A person in no space on a real server ("You are in no space yet."): only the mod test covers it.
+- The forms of #23 in the desktop app's pane (about 370 px), docked and inline, with the mouse; on Windows and WSL. The agent's `manage` prompt "did not confirm" at the first call, in the desktop app (#23).
+- Addresses invited before the panel's session, or by the agent, as pending: no route lists them (#38).
 
 The checks that need a person at the app are listed in [decisions](decisions.md#to-try).
