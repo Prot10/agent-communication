@@ -1,13 +1,66 @@
 // The agent's calls in the transcript, drawn as the cards of the pane: its
-// question in place of the `ask` call, and a drafted reply, with its presses,
-// where `reply` wrote it. The full view (ctrl+o) keeps the engine's rows, and
-// so does a call that failed.
-import { findMember, findTopic } from "@agentcomm/client-core";
-import type { DirectoryResponse } from "@agentcomm/protocol";
-import type { RenderInput } from "claude-code";
+// question in place of the `ask` call, with what came back in its exchange,
+// and a drafted reply, with its presses, where `reply` wrote it, under the
+// question it answers. The full view (ctrl+o) keeps the engine's rows, and so
+// does a call that failed.
+import { findMember, findTopic, whoSent } from "@agentcomm/client-core";
+import type { DirectoryResponse, Message } from "@agentcomm/protocol";
+import type { RenderChildren, RenderInput } from "claude-code";
 import { type $, type Chat, TOOLS } from "./chat.ts";
 import { cards } from "./panel.ts";
 import { askedSeq, text } from "./tools.ts";
+
+/** The card kit of one surface, as `cards` in `panel.ts` gives it. */
+export type Kit = ReturnType<typeof cards>;
+
+/** What opens an exchange's card: the fields of a card of something said. */
+export type Opening = Omit<Parameters<Kit["said"]>[0], "more">;
+
+/** What a message is, as the line above its words names it. */
+const KIND: Record<Message["kind"], string> = {
+	question: "Question",
+	answer_question: "Question back",
+	final_answer: "Answer",
+	note: "Note",
+	work_request: "Work request",
+	work_result: "Result",
+};
+
+/** Who sent a message, from the side of the person `me`: their own agent, or the colleague as a frame names them. */
+const sentBy = (message: Message, me?: string): string =>
+	message.sender.id === me
+		? message.by === "agent"
+			? "your agent"
+			: "you"
+		: whoSent(message);
+
+/**
+ * One exchange as a card: what opened it, then every reply in it, oldest
+ * first, each with what it is, who sent it, its number, and its words whole,
+ * as they were sent. `me` is the person's id, so their own replies say so.
+ * The `ask` card of the transcript; the panel's history of a topic can draw
+ * an exchange with it too.
+ */
+export function exchangeCard(
+	kit: Kit,
+	opening: Opening,
+	replies: readonly Message[],
+	me?: string,
+) {
+	return kit.said({
+		...opening,
+		more: replies.map((one) =>
+			kit.Box({
+				flexDirection: "column",
+				marginTop: 1,
+				children: [
+					kit.dim(`${KIND[one.kind]} from ${sentBy(one, me)} (#${one.seq})`),
+					kit.Text({ children: [one.text] }),
+				],
+			}),
+		),
+	});
+}
 
 /** Whether a call's row and its result's are the mod's to draw. */
 const isCard = (
@@ -35,48 +88,84 @@ export function toolRow($: $, e: RenderInput<"ToolUse">, chat: Chat) {
 	if (!directory || !isCard(chat, e.props) || e.props.isInterrupted)
 		return undefined;
 	const input = e.props.input as Record<string, unknown>;
-	const { Box, said, tagOf, review, pill, dim } = cards($, e, chat);
+	const kit = cards($, e, chat);
+	const { Box, review, pill, dim, tagOf } = kit;
+	const me = directory.me.id;
 	// On the terminal a row stands as the engine's do: a blank line above it, its text two columns in.
-	const row = (card: ReturnType<typeof dim>) =>
-		e.surface === "terminal"
-			? Box({ marginTop: 1, paddingLeft: 2, children: [card] })
-			: card;
+	const row = (...children: RenderChildren[]) => {
+		const column = Box({ flexDirection: "column", gap: "md", children });
+		return e.surface === "terminal"
+			? Box({ marginTop: 1, paddingLeft: 2, children: [column] })
+			: column;
+	};
 
 	if (e.props.tool === TOOLS.reply) {
 		const seq = input.to_message;
 		const draft = chat.drafts.find((one) => one.seq === seq);
-		if (draft) return row(review(draft));
-		if (e.props.isRunning)
-			return row(dim(`Writing the reply to message #${seq}`));
-		return row(
-			dim(
-				directory.owed.some((one) => one.seq === seq)
-					? `The reply drafted to message #${seq} was discarded.`
-					: `Reply to message #${seq} sent.`,
-			),
-		);
+		const status = draft
+			? undefined
+			: e.props.isRunning
+				? dim(`Writing the reply to message #${seq}`)
+				: dim(
+						directory.owed.some((one) => one.seq === seq)
+							? `The reply drafted to message #${seq} was discarded.`
+							: `Reply to message #${seq} sent.`,
+					);
+		// The colleague's message this reply answers, whole, as it arrived.
+		const asked =
+			chat.arrived.find((one) => one.seq === seq) ??
+			directory.owed.find((one) => one.seq === seq);
+		const card =
+			asked &&
+			exchangeCard(
+				kit,
+				{
+					tag: tagOf(asked.topic),
+					kind: KIND[asked.kind],
+					byline: `From ${sentBy(asked, me)} (#${asked.seq})`,
+					text: asked.text,
+					isWhole: true,
+				},
+				[],
+				me,
+			);
+		return row(card, draft ? review(draft) : status);
 	}
 
 	const asked = named(directory, input);
 	const seq = askedSeq(e.props.output);
-	const waits = directory.awaited.find((one) => one.seq === seq);
+	const waits = directory.awaited.find(
+		(one) => one.seq === seq || one.exchange === seq,
+	);
+	const asksBack = directory.owed.some(
+		(one) => one.exchange === seq && one.kind === "answer_question",
+	);
 	const isWork = input.work === true;
 	return row(
-		said({
-			tag: tagOf(asked?.topic ?? { name: text(input.topic) }),
-			kind: isWork ? "Work you asked for" : "Your question",
-			states: [
-				seq === undefined
-					? dim("Sending")
-					: waits?.work_state
-						? pill(waits.work_state, "inactive")
-						: waits
-							? pill("Waiting", "warning")
-							: pill(isWork ? "Closed" : "Answered", "success"),
-			],
-			byline: `To ${asked?.to.name ?? text(input.to)}${seq === undefined ? "" : ` (#${seq})`}`,
-			text: text(input.text),
-		}),
+		exchangeCard(
+			kit,
+			{
+				tag: tagOf(asked?.topic ?? { name: text(input.topic) }),
+				kind: isWork ? "Work you asked for" : "Your question",
+				states: [
+					seq === undefined
+						? dim("Sending")
+						: waits?.work_state
+							? pill(waits.work_state, "inactive")
+							: waits
+								? pill("Waiting", "warning")
+								: asksBack
+									? pill("Asked back", "warning")
+									: pill(isWork ? "Closed" : "Answered", "success"),
+				],
+				byline: `To ${asked?.to.name ?? text(input.to)}${seq === undefined ? "" : ` (#${seq})`}`,
+				text: text(input.text),
+			},
+			seq === undefined
+				? []
+				: chat.arrived.filter((one) => one.exchange === seq && one.seq !== seq),
+			me,
+		),
 	);
 }
 

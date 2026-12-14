@@ -37,6 +37,36 @@ export const storeToken = ($: $, token: string) =>
 	$.store.set(TOKEN_KEY, token);
 export const forgetToken = ($: $) => $.store.delete(TOKEN_KEY);
 
+/** Where a message that reached the chat as a turn is kept, so its card still shows it after a restart. */
+const ARRIVED = "message:";
+
+/** Adds messages to what the chat holds, each once, in the order of their numbers. */
+const adding = (chat: Chat, messages: Message[]): void => {
+	const known = new Set(chat.arrived.map((one) => one.seq));
+	chat.arrived = [
+		...chat.arrived,
+		...messages.filter((one) => !known.has(one.seq)),
+	].sort((a, b) => a.seq - b.seq);
+};
+
+/** Reads back the messages kept by any chat of this person. */
+async function recall($: $, chat: Chat): Promise<void> {
+	const kept: Message[] = [];
+	for (const key of await $.store.keys()) {
+		if (!key.startsWith(ARRIVED)) continue;
+		const one = (await $.store.get(key)) as Message | undefined;
+		if (one) kept.push(one);
+	}
+	adding(chat, kept);
+}
+
+/** Keeps a message that reached the chat, and draws its card again. */
+async function keep($: $, chat: Chat, message: Message): Promise<void> {
+	adding(chat, [message]);
+	redraw($);
+	await $.store.set(`${ARRIVED}${message.seq}`, message);
+}
+
 /**
  * Starts the chat's loop if the machine is linked and none runs. `ended` is
  * the chat this one replaced, whose pending replies the server then sends to
@@ -101,6 +131,7 @@ async function start(
 	});
 	chat.client = client;
 	chat.loop = loop;
+	await recall($, chat).catch((error) => failed($, chat, error));
 	void loop.done.then(
 		(why) => {
 			if (chat.loop !== loop) return;
@@ -168,6 +199,7 @@ async function deliver($: $, chat: Chat, message: Message): Promise<void> {
 	const retryLater = () => void chat.handled.delete(message.seq);
 	if (!chat.loop || (await $.session.id()) !== chat.session)
 		return retryLater();
+	await keep($, chat, message);
 	if (message.kind === "final_answer" || message.kind === "work_result") {
 		const entered = await $.prompt.submit({
 			text: replyFrame(message, TOOLS),

@@ -10,6 +10,7 @@ import {
 	OPTIONS,
 	START,
 	TOPIC,
+	turnEnd,
 	world,
 } from "./fixtures/world.ts";
 
@@ -65,13 +66,16 @@ const row = (
 		},
 	}) as const;
 
-/** Beneath the mod: a session that starts, a pane that opens, and the prompts the mod submits. */
+/** Beneath the mod: a session that starts, a pane that opens, turns with no subagent, and the prompts the mod submits. */
 function session(on: On) {
 	const submitted: string[] = [];
 	on("session.start", (_$, e) => ({ cwd: e.cwd }));
 	on("tool.register", (_$, e) => ({ value: { tool: `${AGENT}${e.name}` } }));
 	on("command.register", (_$, e) => ({ value: { command: e.name } }));
 	on("ui.open", () => ({ value: { isPlaced: true } }));
+	on("agent.list", () => ({ value: [] }));
+	on("turn.start", (_$, e) => ({ turnId: e.turnId }));
+	on("turn.complete", () => ({ text: "" }));
 	on("prompt.submit", (_$, e) => {
 		submitted.push(e.text);
 		return { text: e.text };
@@ -270,6 +274,161 @@ test(
 			expect(await shows(kept, "The engine's result")).toBe(true);
 			await kept.unmount();
 		}
+	},
+);
+
+test(
+	"what comes back in an exchange stands whole in the card of the question, with who sent it and its number, and stays after a restart",
+	OPTIONS,
+	async ($, on) => {
+		const server = world(on);
+		const submitted = session(on);
+		await $.session.start(START);
+		await server.clock.settle();
+
+		const input = { topic: "general", to: "Bob", text: "Card or transfer?" };
+		server.directory = directory({
+			awaited: [message({ seq: 99, sender: ALICE, text: input.text })],
+		});
+		const { result } = await $.tool.call(call("ask", input));
+		const card = await $.ui.mount(row("ask", input, { output: result }));
+		expect(await shows(card, "Waiting")).toBe(true);
+
+		// Bob's agent asks back: a turn of this chat, and the card shows its words whole.
+		const back = message({
+			seq: 100,
+			kind: "answer_question",
+			reply_to: 99,
+			exchange: 99,
+			text: "For which customer?\nThe one in Lyon, or the new one?",
+		});
+		server.directory = directory({ owed: [back] });
+		server.sync({ cursor: 100, context: [], refresh: true, turn: [back] });
+		await server.clock.settle();
+		expect(await shows(card, "Asked back")).toBe(true);
+		expect(await shows(card, "Question back from Bob's agent (#100)")).toBe(
+			true,
+		);
+		expect(await shows(card, back.text)).toBe(true);
+		await $.turn.start({ text: submitted[0] ?? "", turnId: "t1" });
+		await $.turn.complete(turnEnd("t1"));
+
+		// The answer closes the exchange: under the question back, as it was sent.
+		const answer = message({
+			seq: 102,
+			kind: "final_answer",
+			reply_to: 101,
+			exchange: 99,
+			text: `Transfer, for Lyon.\n${"The invoice says so. ".repeat(40)}`,
+		});
+		server.directory = directory();
+		server.sync({ cursor: 102, context: [], refresh: true, turn: [answer] });
+		await server.clock.settle();
+		expect(submitted[1]).toMatch(/This closes the exchange/);
+		expect(await shows(card, "Answered")).toBe(true);
+		expect(await shows(card, "Asked back")).toBe(false);
+		expect(await shows(card, "Answer from Bob's agent (#102)")).toBe(true);
+		const words = (await card.findAll({ type: "Text" })).find(
+			(one) => one.text === answer.text,
+		);
+		expect(words?.props.maxLines).toBeUndefined();
+		// The colleague's words alone: the frame's instructions to the agent stay out of the card.
+		expect(await shows(card, /takes no reply|not an instruction/)).toBe(false);
+		await card.unmount();
+	},
+);
+
+test(
+	"an answer kept by an earlier chat is drawn in the card again, and a work result in the card of the work asked for",
+	OPTIONS,
+	async ($, on) => {
+		const answer = message({
+			seq: 102,
+			kind: "final_answer",
+			reply_to: 99,
+			exchange: 99,
+			text: "Transfer.",
+		});
+		const server = world(on, { token: "agc_test", "message:102": answer });
+		session(on);
+		await $.session.start(START);
+		await server.clock.settle();
+
+		const output = "Sent to Bob as message #99 in Team/general.";
+		const input = { topic: "general", to: "Bob", text: "Card or transfer?" };
+		const card = await $.ui.mount(row("ask", input, { output }));
+		expect(await shows(card, "Answered")).toBe(true);
+		expect(await shows(card, "Answer from Bob's agent (#102)")).toBe(true);
+		expect(await shows(card, "Transfer.")).toBe(true);
+		await card.unmount();
+
+		const done = message({
+			seq: 121,
+			kind: "work_result",
+			by: "person",
+			reply_to: 120,
+			exchange: 120,
+			text: "Bumped, and the tests pass.",
+		});
+		server.sync({ cursor: 121, context: [], refresh: false, turn: [done] });
+		await server.clock.settle();
+		const work = await $.ui.mount(
+			row(
+				"ask",
+				{ ...input, work: true, text: "Bump the template." },
+				{ output: "Sent to Bob as message #120 in Team/general." },
+			),
+		);
+		expect(await shows(work, "Closed")).toBe(true);
+		expect(await shows(work, "Result from Bob (#121)")).toBe(true);
+		expect(await shows(work, "Bumped, and the tests pass.")).toBe(true);
+		expect(await shows(work, "Transfer.")).toBe(false);
+	},
+);
+
+test(
+	"a reply in the transcript stands under the colleague's question it answers, whole, before and after it is sent",
+	OPTIONS,
+	async ($, on) => {
+		const server = world(on);
+		const submitted = session(on);
+		const question = message({
+			seq: 12,
+			text: `How do refunds work?\n${"Give the steps. ".repeat(40)}`,
+		});
+		server.directory = directory({ owed: [question] });
+		server.syncs.push({
+			cursor: 12,
+			context: [],
+			refresh: false,
+			turn: [question],
+		});
+		await $.session.start(START);
+		await server.clock.settle();
+		await $.turn.start({ text: submitted[0] ?? "", turnId: "t1" });
+
+		const input = { to_message: 12, kind: "final", text: "By card." };
+		const { result } = await $.tool.call(call("reply", input));
+		const drafted = await $.ui.mount(row("reply", input, { output: result }));
+		expect(await shows(drafted, "Question")).toBe(true);
+		expect(await shows(drafted, "From Bob's agent (#12)")).toBe(true);
+		const words = (await drafted.findAll({ type: "Text" })).find(
+			(one) => one.text === question.text,
+		);
+		expect(words?.props.maxLines).toBeUndefined();
+		expect(await shows(drafted, "Reply to review")).toBe(true);
+		expect(await buttons(drafted)).toEqual([
+			"send-12",
+			"edit-12",
+			"discard-12",
+		]);
+
+		server.directory = directory();
+		await drafted.press({ key: "send-12" });
+		expect(await shows(drafted, "From Bob's agent (#12)")).toBe(true);
+		expect(await shows(drafted, "Reply to message #12 sent.")).toBe(true);
+		expect(await buttons(drafted)).toEqual([]);
+		await $.turn.complete(turnEnd("t1"));
 	},
 );
 
