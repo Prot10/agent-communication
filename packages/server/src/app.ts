@@ -25,6 +25,22 @@ export function createApp(server: Server): Hono<Env> {
 		c.json({ error: "not_found", message: "No such route." }, 404),
 	);
 
+	// A stopping server refuses what arrives (503, RFC 9110 section 15.6.4)
+	// and closes the connection after every answer, the held calls' too
+	// (`Connection: close`, RFC 9112 section 9.6): a client's keep-alive
+	// connection would otherwise hold `server.close()` open for ever.
+	app.use(async (c, next) => {
+		if (server.hub.closed) {
+			c.header("Connection", "close");
+			return c.json(
+				{ error: "stopping", message: "The server is stopping. Try again." },
+				503,
+			);
+		}
+		await next();
+		if (server.hub.closed) c.res.headers.set("Connection", "close");
+	});
+
 	app.get("/healthz", async (c) => {
 		await server.sql`select 1`;
 		return c.json({ status: "ok" });
