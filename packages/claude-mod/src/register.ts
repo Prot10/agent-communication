@@ -4,6 +4,7 @@ import { answeringSeq } from "@agentcomm/client-core";
 import type { On, PluginOptions } from "claude-code";
 import { type $, type Chat, chatOf, PANE } from "./chat.ts";
 import { closeGate, gateOf, openGate, READ_ONLY, refusal } from "./gate.ts";
+import { forgetForm, hasForm, managePane } from "./panel/manage.ts";
 import { band, hint, openPane, pane } from "./panel.ts";
 import { resultRow, toolRow } from "./rows.ts";
 import { connect } from "./sync.ts";
@@ -150,9 +151,19 @@ export function register(on: On, options: PluginOptions) {
 		);
 	});
 
-	on("ui.render", { component: "Pane" }, async ($, e, next) =>
-		e.requestId === PANE ? pane($, e, await chatOf($), serverUrl) : next(e),
-	);
+	// A form of the Topics tab, while one is open, takes the panel's place.
+	on("ui.render", { component: "Pane" }, async ($, e, next) => {
+		if (e.requestId !== PANE) return next(e);
+		const chat = await chatOf($);
+		return hasForm(chat)
+			? managePane($, e, chat, serverUrl)
+			: pane($, e, chat, serverUrl);
+	});
+
+	on("ui.close", async ($, e, next) => {
+		if (e.id === PANE) forgetForm(await chatOf($));
+		return next(e);
+	});
 
 	on(
 		"ui.render",
