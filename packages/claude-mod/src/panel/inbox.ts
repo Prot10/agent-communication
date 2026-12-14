@@ -13,6 +13,7 @@ import {
 	saveDraft,
 	typed,
 	undrafted,
+	waiting,
 } from "../panel.ts";
 import { hintColumns, rowsFor, SAVE } from "./layout.ts";
 
@@ -97,4 +98,12 @@ export function inboxCards(
 			),
 		);
 	return [...reviews, ...requests, ...questions];
+}
+
+/**
+ * The Inbox's first line when it holds more than one thing: what kinds wait,
+ * so a pane that shows one card says what is below it.
+ */
+export function inboxSummary(chat: Chat, kit: Kit): RenderChildren {
+	return kit.dim(waiting(chat).words.join(" · "));
 }

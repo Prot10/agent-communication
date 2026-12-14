@@ -469,6 +469,33 @@ async function accountCards($, chat, client, directory, serverUrl, kit) {
 		})))
 	];
 }
+// src/panel/fold.ts
+/** The messages the person opened whole, by number. */
+const unfolded = /* @__PURE__ */ new Set();
+/**
+* The rows `text` takes wrapped by words in `columns` cells. An estimate on
+* the desktop, where the body's face is narrower than the cells counted.
+*/
+function wrappedRows(text, columns) {
+	let rows = 0;
+	for (const line of text.split("\n")) {
+		let used = 0;
+		rows += 1;
+		for (const word of line.split(" ")) {
+			const width = [...word].length;
+			if (used > 0 && used + 1 + width > columns) {
+				rows += 1;
+				used = 0;
+			}
+			used += (used > 0 ? 1 : 0) + width;
+			while (used > columns) {
+				rows += 1;
+				used -= columns;
+			}
+		}
+	}
+	return rows;
+}
 // src/tools.ts
 const UNKNOWN_QUESTION = "This turn cannot tell which question it answers, so this plugin's tools are closed in it. Say so; your user can ask you to reply in a turn of their own.";
 const text = (value) => typeof value === "string" ? value : "";
@@ -1588,6 +1615,13 @@ function inboxCards($, e, chat, kit) {
 		...questions
 	];
 }
+/**
+* The Inbox's first line when it holds more than one thing: what kinds wait,
+* so a pane that shows one card says what is below it.
+*/
+function inboxSummary(chat, kit) {
+	return kit.dim(waiting(chat).words.join(" · "));
+}
 // src/panel/tasks.ts
 function taskCards(chat, directory, kit) {
 	const { line, pill, card, tagOf, message } = kit;
@@ -2149,12 +2183,25 @@ function cards($, e, chat) {
 	};
 	/** A card of something said: whom it is from or for, its words, then what belongs to it. Outside the band a draft shows whole: Edit opens the rest of one the band cut. */
 	const said = (one) => {
-		const { states = [], more = [] } = one;
-		const maxLines = isCompact ? 3 : one.isWhole ? void 0 : 8;
+		const { seq, states = [] } = one;
+		const isFoldable = e.component === "Pane" && !one.isWhole && seq !== void 0 && wrappedRows(one.text, e.props.bodyColumns) > 4;
+		const isOpen = isFoldable && unfolded.has(seq);
+		const maxLines = isCompact ? 3 : one.isWhole || isOpen ? void 0 : isFoldable ? 4 : 8;
 		const words = Text({
 			...maxLines ? { maxLines } : {},
 			children: [one.text]
 		});
+		const more = [isFoldable && Button({
+			key: `fold-${seq}`,
+			label: isOpen ? "Less" : "More",
+			plain: true,
+			dimColor: true,
+			onPress: () => {
+				if (isOpen) unfolded.delete(seq);
+				else unfolded.add(seq);
+				redraw($);
+			}
+		}), ...one.more ?? []];
 		return isCompact ? card(one.tag, one.kind, [...states, dim(one.byline, 1)], [words, ...more]) : card(one.tag, one.kind, states, [
 			dim(one.byline, 4),
 			words,
@@ -2167,6 +2214,7 @@ function cards($, e, chat) {
 		states,
 		byline,
 		text: one.text,
+		seq: one.seq,
 		more
 	});
 	const draftTag = (draft) => tagOf({
@@ -2310,7 +2358,7 @@ async function pane($, e, chat, serverUrl) {
 			id: "inbox",
 			name: "Inbox",
 			count: inbox.length,
-			cards: inbox,
+			cards: inbox.length > 1 ? [inboxSummary(chat, kit), ...inbox] : inbox,
 			empty: "Nothing waits on you."
 		},
 		{
