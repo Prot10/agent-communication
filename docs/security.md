@@ -22,7 +22,7 @@ Status on 6 Dec 2026: built. The rules are tested on the server and in the mod (
 - **Disclosure.** The agent that answers can read the whole bound chat and the files of that project, and a question can be written to make it tell them. The read-only turn stops commands, edits and reads outside the project, not disclosure of the project.
 - **Three modes per person and topic:** review (the person approves the text before it leaves), automatic, off. A new topic starts in review.
 - **Consent at binding.** When a chat is bound to a topic the panel says what is exposed and to whom.
-- **Everything stays visible.** Every answer that left is in the panel and in the history.
+- **Everything stays visible.** Every answer that left, the ones the person's agent sent by itself in automatic mode included, is in the history of its topic: in the panel (History on the topic's card) and through the `history` tool. Both read the same route, which gives every message of a topic to each of its members.
 
 ## Work requests
 

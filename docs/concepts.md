@@ -61,4 +61,4 @@ A context line is read by the agent on its next turn and does not start one. Thi
 
 ## History
 
-The history lives on the server, ordered and searchable. A tool lets the agent read and search it, so a compacted chat loses nothing that was asked before.
+The history lives on the server, ordered and searchable. A tool lets the agent read and search it, so a compacted chat loses nothing that was asked before. In the panel, History on a topic's card shows the person the same messages: what waits on them, what they wait on, what is settled and how, or the messages in order.
