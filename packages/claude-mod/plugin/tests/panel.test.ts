@@ -392,6 +392,82 @@ test(
 );
 
 test(
+	"in a docked pane of 39 columns the tabs break where their names do, whichever is open",
+	OPTIONS,
+	async ($, on) => {
+		const server = world(on);
+		session(on);
+		server.directory = demo();
+		await $.session.start(START);
+		await server.clock.settle();
+		const pane = await $.ui.mount({
+			...PANE,
+			props: { ...PANE.props, bodyColumns: 39 },
+		});
+		/** The tabs a row at a time, and the one shown. */
+		const strip = async (drawing: Drawing) => {
+			const names = await tabs(drawing);
+			const rows = (await drawing.findAll({ type: "Box" }))
+				.filter(
+					(box) =>
+						box.props.flexDirection === "row" &&
+						box.props.columnGap === 1 &&
+						names.some((name) => box.text.startsWith(name)),
+				)
+				.map((box) => names.filter((name) => box.text.includes(name)));
+			const open = (await texts(drawing, "inverse", true)).map((t) => t.text);
+			return { rows, open };
+		};
+		// "Inbox 3 Waiting 2 Topics Tasks 2 Account" is 40 cells: Account
+		// goes to a second row, and stays there whichever tab is open.
+		const rows = [["Inbox 3", "Waiting 2", "Topics", "Tasks 2"], ["Account"]];
+		for (const [key, name] of [
+			["tab-inbox", "Inbox 3"],
+			["tab-waiting", "Waiting 2"],
+			["tab-topics", "Topics"],
+			["tab-tasks", "Tasks 2"],
+			["tab-account", "Account"],
+		] as const) {
+			await pane.press({ key });
+			expect(await strip(pane)).toEqual({ rows, open: [name] });
+			// Every tab is a bare label, so the open one is no wider.
+			const buttons = (await pane.findAll({ type: "Button" })).filter(
+				(button) => String(button.props.key).startsWith("tab-"),
+			);
+			expect(buttons.every((button) => button.props.plain === true)).toBe(true);
+			expect(
+				buttons
+					.filter((button) => button.props.dimColor !== true)
+					.map((button) => button.text),
+			).toEqual([name]);
+		}
+
+		// Wide enough, one row.
+		await pane.unmount();
+		const wide = await $.ui.mount({
+			...PANE,
+			props: { ...PANE.props, bodyColumns: 40 },
+		});
+		expect((await strip(wide)).rows).toEqual([
+			["Inbox 3", "Waiting 2", "Topics", "Tasks 2", "Account"],
+		]);
+		await wide.unmount();
+
+		// The desktop underlines the open tab instead of filling it.
+		const desktop = await $.ui.mount({ ...PANE, surface: "desktop" });
+		await desktop.press({ key: "tab-topics" });
+		expect(
+			(await texts(desktop, "underline", true)).map((t) => t.text),
+		).toEqual(["Topics"]);
+		expect(
+			(await desktop.findAll({ type: "Button" }))
+				.filter((button) => String(button.props.key).startsWith("tab-"))
+				.every((button) => button.props.plain === true),
+		).toBe(true);
+	},
+);
+
+test(
 	"a drafted reply leaves only when the person sends it, as they edited it, or is discarded",
 	OPTIONS,
 	async ($, on) => {
