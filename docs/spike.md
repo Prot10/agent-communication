@@ -12,9 +12,9 @@ Three runs; the table is the third, which has every step.
 
 | Tried | Result |
 |---|---|
-| `$.tool.register` gives the model a tool, a `tool.call` hook serves it | Works. The model called `mcp__agentcomm-spike__ask` |
+| `$.tool.register` gives the model a tool, a `tool.call` hook serves it | Works. The model called `mcp__agentlane-spike__ask` |
 | Long poll with `$.http.fetch`, in a loop started at `session.start` and left running outside any hook | Works during turns and while the session is idle between turns |
-| A question that arrives while idle starts a turn | Works, 0.1 s after the server queued it. The model reads it under "The agentcomm-spike plugin sent a message:" |
+| A question that arrives while idle starts a turn | Works, 0.1 s after the server queued it. The model reads it under "The agentlane-spike plugin sent a message:" |
 | `ask` is asynchronous | Works. The tool returned at once; the reply started a turn of its own 0.1 s after the asking turn ended |
 | `$.prompt.submit` with `wait: false` enters the running turn | **No.** The reply was queued 3 s after the ask; the turn went on for 19 s and two more tool calls and never read it |
 | `$.session.append` adds a context row without starting a turn | Works. No turn in the next 8 s; the next turn's answer used the row |
@@ -63,7 +63,7 @@ One run, through `npx -y @anthropic-ai/claude-code@2.1.337`; the installed 2.1.3
 claude --plugin-dir spike/probe
 ```
 
-The band above the prompt shows a row with a tick count and an Open button; `/agentcomm-probe` opens the same pane. The pane has a consent prompt, a notification, a pane opened by the mod itself, a three-line draft field and a mode picker, and it shows the chat's id, what each `/clear` reported, and a tick every 5 s that tells whether the mod kept running while the chat was in the background. The list of checks is in [decisions](decisions.md#to-try).
+The band above the prompt shows a row with a tick count and an Open button; `/agentlane-probe` opens the same pane. The pane has a consent prompt, a notification, a pane opened by the mod itself, a three-line draft field and a mode picker, and it shows the chat's id, what each `/clear` reported, and a tick every 5 s that tells whether the mod kept running while the chat was in the background. The list of checks is in [decisions](decisions.md#to-try).
 
 ## Run it again
 
@@ -72,4 +72,4 @@ bash spike/run.sh
 CLAUDE='npx -y @anthropic-ai/claude-code@2.1.337' bash spike/run.sh
 ```
 
-It takes about five minutes and eight short model turns (about 0.15 USD on 6 Dec for the first run; the second was not priced). Output goes to `/tmp/agentcomm-spike`: `events.jsonl` from the test server, `session.jsonl` from Claude Code. Neither goes into the repository.
+It takes about five minutes and eight short model turns (about 0.15 USD on 6 Dec for the first run; the second was not priced). Output goes to `/tmp/agentlane-spike`: `events.jsonl` from the test server, `session.jsonl` from Claude Code. Neither goes into the repository.

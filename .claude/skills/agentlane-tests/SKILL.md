@@ -1,9 +1,9 @@
 ---
-name: agentcomm-tests
-description: Run and write the tests of Agent Communication at each level - server tests on PostgreSQL 19 and 18, the mod under `claude plugin test`, the container, two headless Claude Code sessions end to end - and read their failures. Use before committing, when a test fails, when adding a route, a tool or a rule, or when asked what is covered and what was never tried.
+name: agentlane-tests
+description: Run and write the tests of AgentLane at each level - server tests on PostgreSQL 19 and 18, the mod under `claude plugin test`, the container, two headless Claude Code sessions end to end - and read their failures. Use before committing, when a test fails, when adding a route, a tool or a rule, or when asked what is covered and what was never tried.
 ---
 
-# Tests of Agent Communication
+# Tests of AgentLane
 
 What each level covers, the last results and what was never tried: `docs/testing.md`. Keep that page true: change it in the commit that changes a result.
 
@@ -29,7 +29,7 @@ Run the first three before every commit. Run the container test when `packages/s
 - Files in `packages/claude-mod/plugin/tests/`; `fixtures/world.ts` is the world beneath the mod: a store, a clock, one chat in a project folder and a fake server (`world.answer` gives a test's own answer to a call, `world.sync(response)` answers the held sync call).
 - The tests run the built `hooks/register.js`, not `src/`: `npm run test:mod` builds first; `claude plugin test plugin` alone tests the old build.
 - A test sees what the mod did only through events: the server's calls, the prompts submitted, the rows appended, the tree a mount drew. It does not see the options of `$.prompt.submit` (`wait`, `consent`).
-- Rules of the kit and its traps: skill `agentcomm-mod`.
+- Rules of the kit and its traps: skill `agentlane-mod`.
 
 ## Reading an end-to-end failure
 
@@ -42,4 +42,4 @@ Run the first three before every commit. Run the container test when `packages/s
 - 6 Dec 2026: a headless session on macOS has no Grep or Glob tool, so the read-only turn cannot search the project (`docs/decisions.md`, Open). The end-to-end test lets Bob's chat read the file in a turn of his own first.
 - 6 Dec 2026: the image's user shows as `65532` in `docker inspect`, not `nonroot`.
 - 6 Dec 2026: with a dead DNS the image was still built by loading the two base images by hand and building the Dockerfile without its `# syntax` line and digests; `docs/testing.md` says so. Say it again whenever a result was obtained that way.
-- 14 Dec 2026: to look at the mod in a real Claude Code without touching the person's own link, run it with `--plugin-dir` and `AGENTCOMM_TOKEN` (from the server's sign-in flow, as `test/stack.ts` does) in a folder outside the repository: the installed plugin is enabled for the repository's folders only, and a `--plugin-dir` run keeps its own store file (`~/.claude/plugins/store/agent-communication_inline-*.json`). A new folder asks to be trusted: choose one under a folder the person already trusts. If the panel loses the keys after a prompt or a reload, ctrl+x then Tab gives them back; check the prompt is empty before typing.
+- 14 Dec 2026: to look at the mod in a real Claude Code without touching the person's own link, run it with `--plugin-dir` and `AGENTLANE_TOKEN` (from the server's sign-in flow, as `test/stack.ts` does) in a folder outside the repository: the installed plugin is enabled for the repository's folders only, and a `--plugin-dir` run keeps its own store file (`~/.claude/plugins/store/agentlane_inline-*.json`). A new folder asks to be trusted: choose one under a folder the person already trusts. If the panel loses the keys after a prompt or a reload, ctrl+x then Tab gives them back; check the prompt is empty before typing.

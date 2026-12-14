@@ -47,8 +47,8 @@ What each level covers and its results: [testing](testing.md).
 
 ```bash
 PUBLIC_URL=http://127.0.0.1:8080 \
-DATABASE_URL=postgres://agentcomm:dev@127.0.0.1:54319/agentcomm \
-SMTP_URL=smtp://127.0.0.1:1025 MAIL_FROM=agentcomm@example.test \
+DATABASE_URL=postgres://agentlane:dev@127.0.0.1:54319/agentlane \
+SMTP_URL=smtp://127.0.0.1:1025 MAIL_FROM=agentlane@example.test \
 ADMIN_EMAILS=you@example.test \
 node packages/server/src/main.ts
 ```
@@ -58,28 +58,28 @@ Sign-in codes arrive in Mailpit, <http://127.0.0.1:8025>. Every setting is in `p
 ## Run the mod from the checkout
 
 ```bash
-npm run build -w @agentcomm/claude-mod
+npm run build -w @agentlane/claude-mod
 claude --plugin-dir packages/claude-mod/plugin \
-  --settings '{"pluginConfigs":{"agent-communication":{"options":{"server_url":"http://127.0.0.1:8080"}}}}'
+  --settings '{"pluginConfigs":{"agentlane":{"options":{"server_url":"http://127.0.0.1:8080"}}}}'
 ```
 
 In the desktop app, or in any chat opened in this folder, install the checkout as a local marketplace once:
 
 ```bash
 node_modules/.bin/claude plugin marketplace add "$PWD" --scope local
-node_modules/.bin/claude plugin install agent-communication@agent-communication --scope local
-echo '{"server_url":"http://127.0.0.1:8080"}' | node_modules/.bin/claude plugin configure agent-communication@agent-communication --values-stdin
+node_modules/.bin/claude plugin install agentlane@agentlane --scope local
+echo '{"server_url":"http://127.0.0.1:8080"}' | node_modules/.bin/claude plugin configure agentlane@agentlane --values-stdin
 ```
 
 The plugin is then read from `packages/claude-mod/plugin`. A chat loads it when it starts: after a new build, type `/reload-plugins` in an open chat, or it keeps the old panel.
 
-`/agentcomm` opens the panel; its Link button signs the machine in. A headless session cannot link in a browser: give it a token in `AGENTCOMM_TOKEN` (the end-to-end test gets one from the API, `test/stack.ts`).
+`/agentlane` opens the panel; its Link button signs the machine in. A headless session cannot link in a browser: give it a token in `AGENTLANE_TOKEN` (the end-to-end test gets one from the API, `test/stack.ts`).
 
 ## Rules of the mod
 
 - `plugin/hooks/register.js` is the Rolldown bundle of `src/` and is committed, because a marketplace copies the plugin folder as it is. Build before committing a change of `src/`; CI fails when the two differ.
 - `claude plugin test` runs the bundle, not `src/`: `npm run test:mod` builds first.
-- The validator's rules and the test kit's traps: skill `agentcomm-mod`.
+- The validator's rules and the test kit's traps: skill `agentlane-mod`.
 
 ## Adding to the server
 

@@ -9,4 +9,4 @@
 - Setup, layout and commands: `docs/development.md`. Before a commit: `npm run check`, `npm test`, and `npm run test:mod` when `packages/claude-mod` or `packages/client-core` changed.
 - A setting or a rule with no source is a decision: ask, then record it with its date in `docs/decisions.md`.
 - Work goes issue → branch → pull request with green CI → rebase merge by the author (`CONTRIBUTING.md`, skill `issue-tracking`); `main` takes no direct push.
-- Skills in `.claude/skills/`: `issue-tracking`, `agentcomm-setup`, `agentcomm-tests`, `agentcomm-mod`, `agentcomm-server-release`.
+- Skills in `.claude/skills/`: `issue-tracking`, `agentlane-setup`, `agentlane-tests`, `agentlane-mod`, `agentlane-server-release`.
