@@ -24,6 +24,7 @@ Full reference: `docs/development.md`. Decisions and their reasons: `docs/decisi
 
 ## Lessons
 
+- 14 Dec 2026: a server from the checkout listens on `PORT` (8080 by default); `PUBLIC_URL` only names the address it writes in links. A second server beside another session's needs both, and a database of its own (`create database …` in the dev PostgreSQL).
 - 6 Dec 2026: `npx -y @anthropic-ai/claude-code@2.1.337` hangs with no network even when the package is in the npm cache. Use `node_modules/.bin/claude`.
 - 6 Dec 2026: Biome rewrites `package-lock.json` if it is not excluded (`biome.json` excludes it). npm writes the lockfile with the indentation of `package.json`.
 - 6 Dec 2026: other projects' containers run on the same Docker Desktop. Never restart Docker to fix this project; its compose projects are `agentcomm-dev`, `agentcomm-test` and `agentcomm`.

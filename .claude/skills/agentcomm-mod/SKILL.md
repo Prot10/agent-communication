@@ -20,6 +20,7 @@ description: Change the Claude Code plugin of Agent Communication (packages/clau
 | `panel.ts` | The band above the prompt, the pane (its whole-pane states, then the tabs from `panel/`), the hint line, and `cards`: the cards and presses they share with the transcript |
 | `panel/layout.ts` | The tab strip over the open tab (`strip`, `TAB`), and the sizes of a field (`rowsFor`, `hintColumns`, `SAVE`) |
 | `panel/inbox.ts`, `waiting.ts`, `topics.ts`, `tasks.ts`, `account.ts` | One tab each: its cards, drawn from `cards` and the presses of `panel.ts` |
+| `panel/history.ts` | A topic's history, drawn instead of the tabs while `$.state` `history` names a topic; History on the topic's card (`topicActions`) opens it. The data comes from `topicView` in `client-core/src/topic.ts` |
 | `rows.ts` | The agent's `ask` and `reply` calls as cards in the transcript; `exchangeCard`, an exchange as one card |
 | `../client-core/src/frames.ts` | The text a message arrives in |
 
@@ -156,6 +157,8 @@ What the declarations of 2.1.337 give outside the pane, with their lines in `.to
 - 6 Dec 2026, test kit: answer `ui.toast`, `ui.notify`, `ui.panes` and `state.get` for `{ plugin: "engine" }` (its answer is `{ value: { value, version } }`) beneath the mod, as `fixtures/world.ts` does; a test's `on(...)` must be registered before its first call on `$`; a hook that passed draws nothing, so give `ui.render` a stub beneath the mod to see that it passed.
 - 6 Dec 2026, scratch session: `--debug-file <path>` shows which hook settled or was skipped for each drawing. The agent's own tools need `--allowedTools mcp__agent-communication__ask` there, since nobody answers the permission prompt. Type a long prompt and send Enter as a second `send-keys`, or the Enter is taken as part of the paste. Never `pkill -f "node server.mjs"`: other servers on this Mac match; keep the stand-in's pid.
 
+- 14 Dec 2026, scratch session beside the person's installed plugin: `--plugin-dir` overrides the installed copy, but pass `"enabledPlugins":{"agent-communication@agent-communication":false}` in `--settings` too and check the debug log says it "will NOT register"; `AGENTCOMM_TOKEN` keeps the person's stored token unread. The `--plugin-dir` copy keeps its `$.store` in `~/.claude/plugins/store/agent-communication_inline-*.json`, one file for every checkout on the machine, so drafts (`draft:<seq>`) of two test servers can overwrite each other; the installed copy has its own file.
+- 14 Dec 2026, tmux: Tab at an empty prompt takes the suggestion shown there as typed text, and Enter would send it. Open the pane with `/agentcomm` (it takes the focus) before walking it with Tab; clear a prompt with ctrl+u. The inline pane has a height of its own and scrolls: a press below it is reached by Tab, PageDown or End.
 - 6 Dec 2026: on macOS and Linux a session has no Grep or Glob tool (Claude Code searches through Bash there). The gate still names them for sessions that have them; the frame says "where this session has them".
 - 6 Dec 2026: Rolldown's output passes the validator; the bundle must be rebuilt before `claude plugin test`, which runs the bundle.
 - 6 Dec 2026: a headless session cannot answer `$.ui.ask`: a tool that needs a confirmation says "nobody can confirm" and changes nothing.
