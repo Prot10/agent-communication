@@ -110,7 +110,27 @@ claude plugin install agentlane@agentlane
 echo '{"server_url":"https://agents.example.org"}' | claude plugin configure agentlane@agentlane --values-stdin
 ```
 
-These three lines were run with Claude Code 2.1.337 in an empty configuration (7 Dec 2026): the plugin came from GitHub as version 0.1.0. Then `/agentlane` opens the panel and Link shows a code: the person opens the page, types the code and their email address, then the code they receive by email. The first person is one of `ADMIN_EMAILS`; they ask their agent to create a space and a topic and to invite the others.
+These three lines were run with Claude Code 2.1.337 in an empty configuration, from GitHub under the old name on 7 Dec 2026, and under this name from a folder marketplace (a checkout) on 14 Dec 2026; from GitHub under this name they were not tried yet. Then `/agentlane` opens the panel and Link shows a code: the person opens the page, types the code and their email address, then the code they receive by email. The first person is one of `ADMIN_EMAILS`; they ask their agent to create a space and a topic and to invite the others.
+
+### Moving from the agent-communication plugin
+
+Until 14 Dec 2026 the plugin was `agent-communication@agent-communication`, with the command `/agentcomm`. Claude Code keeps a marketplace under the name it was added with, and keeps a plugin's options and its stored link under the plugin's name, so each person moves once, in a terminal:
+
+```bash
+claude plugin uninstall agent-communication@agent-communication
+claude plugin marketplace remove agent-communication
+claude plugin marketplace add Prot10/agentlane
+claude plugin install agentlane@agentlane
+echo '{"server_url":"https://agents.example.org"}' | claude plugin configure agentlane@agentlane --values-stdin
+```
+
+- Then, in a new chat, `/agentlane` and Link: the new plugin does not see the old one's link, so the machine is linked again and appears twice under My machines; revoke the older entry there.
+- Permission rules and scripts that name the tools change from `mcp__agent-communication__…` to `mcp__agentlane__…`. To find them: `grep -rn 'mcp__agent-communication__' ~/.claude/settings*.json .claude/settings*.json`. A headless run may keep `AGENTCOMM_TOKEN`: the mod reads it when `AGENTLANE_TOKEN` is unset.
+- A plugin installed for one project only (`--scope local` or `--scope project`) is uninstalled in that project's folder with the same `--scope`.
+- The server and the plugins move apart, in either order: the rename changed no route of the API, so the old plugin works with an upgraded server and the new plugin with a server not yet upgraded.
+- A plugin left installed from the old marketplace stays enabled with the error "Plugin agent-communication not found in marketplace agent-communication", and `claude plugin update` fails for it (issue 6): uninstall it first, as above.
+
+Tried on 14 Dec 2026 with Claude Code 2.1.337 in an empty configuration (`CLAUDE_CONFIG_DIR`), starting from the old plugin installed from a folder marketplace of `main` before the rename, its server address set and two permission rules naming its tools: the five lines, with this checkout as the folder marketplace, left only `agentlane@agentlane`, its address and the rules rewritten with `sed`; `marketplace add Prot10/agentlane#<branch>` from GitHub installed the plugin too. Two chats then ran the installed copy (with the person's own login, the old plugin switched off) against an upgraded server, with tokens issued before the rename: one in `AGENTLANE_TOKEN`, one in `AGENTCOMM_TOKEN`; a question and its answer went through, and the panel opened docked and inline. Not tried: the Link press after the move, and `marketplace add Prot10/agentlane` once this is on `main`.
 
 ## Releasing the server
 
