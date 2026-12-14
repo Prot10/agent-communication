@@ -39,6 +39,8 @@ Run the first three before every commit. Run the container test when `packages/s
 
 ## Lessons
 
+- 15 Dec 2026 (#24): an invitation now emails the address, so a helper that reads the sign-in code from Mailpit must take the mail whose subject starts with the six digits, not the newest one for that address (`link()` in `test/stack.ts`; the server tests' `signIn()` takes the last mail, sent after the invitation). The e2e run failed at linking Bob until it did.
+- 15 Dec 2026: `docker build` stuck at `resolve image config for docker-image://docker.io/docker/dockerfile:1`, with `docker pull` hanging too: the credential helper (user skill `docker-desktop`). Run the container and e2e tests with `DOCKER_CONFIG` set to a config with no helper; the images are public.
 - 6 Dec 2026: a headless session on macOS has no Grep or Glob tool, so the read-only turn cannot search the project (`docs/decisions.md`, Open). The end-to-end test lets Bob's chat read the file in a turn of his own first.
 - 6 Dec 2026: the image's user shows as `65532` in `docker inspect`, not `nonroot`.
 - 6 Dec 2026: with a dead DNS the image was still built by loading the two base images by hand and building the Dockerfile without its `# syntax` line and digests; `docs/testing.md` says so. Say it again whenever a result was obtained that way.
