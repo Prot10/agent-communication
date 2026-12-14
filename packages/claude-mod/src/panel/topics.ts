@@ -20,6 +20,13 @@ import type { RenderChildren } from "claude-code";
 import type { $, Chat } from "../chat.ts";
 import { type Kit, press } from "../panel.ts";
 import { bindChat, exposure, listed } from "../tools.ts";
+import {
+	editButton,
+	inviteButton,
+	membersButton,
+	newSpaceButton,
+	newTopicButton,
+} from "./manage.ts";
 
 const MODES: { value: Mode; label: string; hint: string }[] = [
 	{ value: "review", label: "Review", hint: "Review: you send each reply." },
@@ -36,26 +43,30 @@ export type TopicsKit = Kit & { chat: Chat; client: Client };
 
 /** Presses on a space, in a row of its header under its members. */
 export function spaceActions(
-	_$: $,
-	_kit: TopicsKit,
-	_space: Space,
+	$: $,
+	kit: TopicsKit,
+	space: Space,
 ): RenderChildren[] {
-	return [];
+	return [
+		newTopicButton($, kit, space),
+		space.my_role === "owner" && inviteButton($, kit, space),
+		membersButton($, kit, space),
+	];
 }
 
 /** Presses in the Topics tab when the person is in no space, under what it says. */
-export function noSpaceActions(_$: $, _kit: TopicsKit): RenderChildren[] {
-	return [];
+export function noSpaceActions($: $, kit: TopicsKit): RenderChildren[] {
+	return [newSpaceButton($, kit)];
 }
 
 /** Presses on a topic, in a row at the foot of its card, whether the person is a member of the topic or not. */
 export function topicActions(
-	_$: $,
-	_kit: TopicsKit,
+	$: $,
+	kit: TopicsKit,
 	_space: Space,
-	_topic: Topic,
+	topic: Topic,
 ): RenderChildren[] {
-	return [];
+	return [editButton($, kit, topic)];
 }
 
 /** The presses an extension point gave, in a row; nothing when it gave none. */
