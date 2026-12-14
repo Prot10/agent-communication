@@ -382,7 +382,7 @@ test(
 				.filter((button) => button.props.plain !== true)
 				.map((button) => button.text)
 				.slice(0, 2),
-		).toEqual(["Inbox 3", "Send"]);
+		).toEqual(["Send", "Edit"]);
 		expect(
 			(await pane.findAll({ type: "Box" })).filter(
 				(box) => box.props.borderStyle,

@@ -362,17 +362,144 @@ function rowsFor(text, columns) {
 	}
 	return Math.min(12, Math.max(3, rows + 1));
 }
+/** Cells between two tabs of the strip. */
+const TAB_GAP = 1;
+/**
+* The tabs cut into rows that fit `columns`, in order and by their words
+* alone: which one is open never moves a break. One row when the width is
+* not known.
+*/
+function tabRows(all, columns) {
+	const rows = [];
+	let used = 0;
+	for (const tab of all) {
+		const width = [...tab.label].length;
+		const last = rows.at(-1);
+		if (last && (columns === void 0 || used + TAB_GAP + width <= columns)) {
+			last.push(tab);
+			used += TAB_GAP + width;
+		} else {
+			rows.push([tab]);
+			used = width;
+		}
+	}
+	return rows;
+}
+/**
+* The shapes that keep a narrow pane in order (about 370 px on the desktop,
+* 39 cells docked on the terminal): a strip of tabs that does not move with
+* the selection, a control that stays beside what it acts on, badges that
+* wrap whole, and a select whose words are never cut.
+*/
+function layout({ Box, Text, Button, Select }, isTerminal, columns) {
+	const dim = (text) => Text({
+		dimColor: true,
+		size: "footnote",
+		children: [text]
+	});
+	return {
+		/**
+		* The pane's tabs. Every one is a bare label of the same chrome, so the
+		* open one is no wider than the others: the terminal inverts its name,
+		* the desktop underlines it; the others are dim. Rows are cut by the
+		* labels' widths in `columns`, then each may still wrap where a surface
+		* draws wider than its cells.
+		*/
+		tabStrip: (all) => Box({
+			flexDirection: "column",
+			children: tabRows(all, columns).map((row) => Box({
+				flexDirection: "row",
+				flexWrap: "wrap",
+				columnGap: TAB_GAP,
+				children: row.map(({ key, label, isOpen, onPress }) => isOpen ? Button({
+					key,
+					label,
+					plain: true,
+					onPress,
+					children: [Text({
+						...isTerminal ? { inverse: true } : { underline: true },
+						children: [label]
+					})]
+				}) : Button({
+					key,
+					label,
+					plain: true,
+					dimColor: true,
+					onPress
+				}))
+			}))
+		}),
+		/**
+		* What a control acts on, then the control, on one row: the words take
+		* what is left and wrap there, the controls keep their width.
+		*/
+		beside: (subject, ...controls) => Box({
+			flexDirection: "row",
+			flexWrap: "nowrap",
+			alignItems: "flex-start",
+			columnGap: 2,
+			children: [Box({
+				flexGrow: 1,
+				flexShrink: 1,
+				minWidth: 0,
+				children: [subject]
+			}), Box({
+				flexDirection: "row",
+				flexShrink: 0,
+				alignItems: "center",
+				columnGap: 2,
+				children: controls
+			})]
+		}),
+		/** Pills on a row; one that does not fit goes whole to the next. */
+		badges: (...pills) => Box({
+			flexDirection: "row",
+			flexWrap: "wrap",
+			alignItems: "center",
+			columnGap: 1,
+			rowGap: "xs",
+			children: pills
+		}),
+		/**
+		* A select of short names after the controls that go with it, and the
+		* chosen option said in full under them, where it can wrap: a select's
+		* option is one line, cut where the pane ends.
+		*/
+		choice: (one, ...before) => {
+			const chosen = one.options.find((option) => option.value === one.value);
+			return Box({
+				flexDirection: "column",
+				gap: "xs",
+				children: [Box({
+					flexDirection: "row",
+					flexWrap: "wrap",
+					alignItems: "center",
+					columnGap: 2,
+					children: [...before, Select({
+						key: one.key,
+						value: one.value,
+						options: one.options.map(({ value, label }) => ({
+							value,
+							label
+						})),
+						onSelect: (value) => void one.onSelect(value)
+					})]
+				}), chosen && dim(chosen.hint)]
+			});
+		}
+	};
+}
 /**
 * The strip of tabs, then the open tab's cards. A count beside a name is of
 * what is pending, not of what merely exists.
 */
 async function strip($, kit, all) {
-	const { tabs, line } = kit;
+	const { tabStrip, line } = kit;
 	/** A tab's cards, or what it says when it holds none. */
 	const orSay = (one) => one.cards.length > 0 || one.empty === void 0 ? one.cards : [line(one.empty)];
 	const open = (await $.state.get(TAB)).value ?? "inbox";
 	const shown = all.find((one) => one.id === open);
-	return [tabs(all.map(({ id, name, count: n }) => ({
+	return [tabStrip(all.map(({ id, name, count: n }) => ({
 		key: `tab-${id}`,
 		label: n ? `${name} ${n}` : name,
 		isOpen: id === open,
@@ -1125,7 +1252,14 @@ function shapes($, e) {
 		...wash ? { backgroundColor: wash } : {},
 		children
 	});
+	const narrow = layout({
+		Box,
+		Text,
+		Button,
+		Select
+	}, isTerminal, "bodyColumns" in e.props ? e.props.bodyColumns : void 0);
 	return {
+		...narrow,
 		Box,
 		Text,
 		Button,
@@ -1138,36 +1272,6 @@ function shapes($, e) {
 		row,
 		pill,
 		frame,
-		/**
-		* The pane's tabs in a bar. The others are bare, dim names; the open one
-		* is the surface's filled button, and on the terminal, which fills none,
-		* its name inverted.
-		*/
-		tabs: (all) => Box({
-			flexDirection: "row",
-			flexWrap: "wrap",
-			alignItems: "center",
-			columnGap: "sm",
-			children: all.map(({ key, label, isOpen, onPress }) => !isOpen ? Button({
-				key,
-				label,
-				plain: true,
-				dimColor: true,
-				onPress
-			}) : isTerminal ? Button({
-				key,
-				plain: true,
-				onPress,
-				children: [Text({
-					inverse: true,
-					children: [label]
-				})]
-			}) : Button({
-				key,
-				label,
-				onPress
-			}))
-		}),
 		/** The first line of a pane with no tabs: its state. */
 		headline: (text) => Text({
 			size: "title",
@@ -1179,7 +1283,7 @@ function shapes($, e) {
 			children: [text]
 		}),
 		/** One thing of a tab: its topic's pill, what it is, its states, then what belongs to it. */
-		card: (tag, kind, states, children) => frame(tag.color, [row(pill(tag.label, tag.color, true), kind !== "" && Text({
+		card: (tag, kind, states, children) => frame(tag.color, [narrow.badges(pill(tag.label, tag.color, true), kind !== "" && Text({
 			weight: "semibold",
 			children: [kind]
 		}), ...states), ...children], `${tag.color}${WASH}`)
