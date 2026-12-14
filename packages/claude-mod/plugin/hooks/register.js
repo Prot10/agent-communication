@@ -109,6 +109,11 @@ const KIND$1 = {
 	work_result: "work result"
 };
 const head = (message, what) => `${tag(message.seq)} · ${what} · topic "${message.topic.name}"\n\n${message.text}\n\n`;
+/** The message a turn's text frames, of any kind; undefined for a turn no frame started. */
+function framedSeq(turnText) {
+	const seq = /Agent Communication message #(\d+) · /.exec(turnText)?.[1];
+	return seq === void 0 ? void 0 : Number(seq);
+}
 /**
 * The message a turn answers, when its text is a question frame. A client
 * makes that turn read-only; a frame of any other kind gives undefined.
@@ -2431,6 +2436,9 @@ function register(on, options) {
 			chat.answering.turnId = e.turnId;
 			chat.loop?.delivered(seq);
 		}
+		const framed = framedSeq(e.text);
+		const owed = chat?.directory?.owed.find((one) => one.seq === framed);
+		if (chat && owed) await keep($, chat, owed).catch(() => {});
 		return next(e);
 	}).catch(async ($, e, next) => {
 		if (e.agentId === void 0) await closeGate($, e.turnId, 0);
