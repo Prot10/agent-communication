@@ -35,7 +35,7 @@ Versions read on 6 Dec 2026 from the npm registry, nodejs.org, postgresql.org an
 
 | Choice | Decision | Why | Set aside |
 |---|---|---|---|
-| Node | 26.14.0 (Active LTS) | Decision 9 | 24.x (maintenance), 27 (alpha) |
+| Node | 26.15.0 (Active LTS), from 14 Dec 2026; was 26.14.0 | Decision 9. 26.15.0 is a security release of 7 Dec 2026, four of its fixes rated High ([release](https://github.com/nodejs/node/releases/tag/v26.15.0)); both base images of the server's image carry it (read 14 Dec 2026) | 24.x (maintenance), 27 (alpha) |
 | PostgreSQL | 19 in `compose.yaml`, 18 the minimum, both in CI | 19 is the current major (19 Nov 2026); `uuidv7()` needs 18, so managed services still on 18 are served | 17 and older |
 | PostgreSQL client | `postgres` 4.2.0, exact pin | Current major, no dependency, tagged templates, a `listen()` that reconnects. Risk: version 4 dates from 29 Oct 2026; a lost wake-up delays a delivery by one hold at most | `pg` 8.23.1 (reconnection of LISTEN by hand), `postgres` 3.4.10 |
 | SQL | Plain SQL | About 14 tables | Kysely 0.29.9, Drizzle 0.45.4 (neither at 1.0) |

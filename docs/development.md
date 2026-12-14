@@ -5,7 +5,7 @@ State on 6 Dec 2026. Every command was run on macOS (Apple silicon) unless marke
 ## Setup
 
 ```bash
-nvm install                                        # Node 26.14.0, from .nvmrc
+nvm install                                        # Node 26.15.0, from .nvmrc
 npm ci
 scripts/fetch-mod-types.sh                         # the mod API's declarations, for the type check
 docker compose -f compose.dev.yaml up -d --wait    # PostgreSQL 19 on 54319, Mailpit on 1025 and 8025
