@@ -117,9 +117,14 @@ export type CreateSpaceRequest = z.infer<typeof CreateSpaceRequest>;
 export const InviteRequest = z.object({ email: Email });
 export type InviteRequest = z.infer<typeof InviteRequest>;
 
-/** `added`: the address had an account. `invited`: it may now register. */
+/**
+ * `added`: the address had an account. `invited`: it may now register.
+ * `email`: an invitation's email was `sent` or `not_sent` (the invitation
+ * stands either way); `none` when the address was added and needs no email.
+ */
 export const InviteResponse = z.object({
 	status: z.enum(["added", "invited"]),
+	email: z.enum(["sent", "not_sent", "none"]),
 });
 export type InviteResponse = z.infer<typeof InviteResponse>;
 
