@@ -37,15 +37,21 @@ export const storeToken = ($: $, token: string) =>
 	$.store.set(TOKEN_KEY, token);
 export const forgetToken = ($: $) => $.store.delete(TOKEN_KEY);
 
-/** Where a message that reached the chat as a turn is kept, so its card still shows it after a restart. */
+/**
+ * Where a message that reached the chat as a turn is kept, so its card still
+ * shows it after a restart: under the person it reached, since numbers are
+ * a server's and chats of other servers share the store.
+ */
 const ARRIVED = "message:";
+const arrivedKey = (message: Message): string =>
+	`${ARRIVED}${message.addressee?.id ?? "none"}:${message.seq}`;
 
 /** Adds messages to what the chat holds, each once, in the order of their numbers. */
 const adding = (chat: Chat, messages: Message[]): void => {
-	const known = new Set(chat.arrived.map((one) => one.seq));
+	const known = new Set(chat.arrived.map(arrivedKey));
 	chat.arrived = [
 		...chat.arrived,
-		...messages.filter((one) => !known.has(one.seq)),
+		...messages.filter((one) => !known.has(arrivedKey(one))),
 	].sort((a, b) => a.seq - b.seq);
 };
 
@@ -64,7 +70,7 @@ async function recall($: $, chat: Chat): Promise<void> {
 async function keep($: $, chat: Chat, message: Message): Promise<void> {
 	adding(chat, [message]);
 	redraw($);
-	await $.store.set(`${ARRIVED}${message.seq}`, message);
+	await $.store.set(arrivedKey(message), message);
 }
 
 /**

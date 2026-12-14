@@ -349,7 +349,17 @@ test(
 			exchange: 99,
 			text: "Transfer.",
 		});
-		const server = world(on, { token: "agc_test", "message:102": answer });
+		// Another server's message under the same number, kept by a chat of another person.
+		const elsewhere = message({
+			...answer,
+			addressee: { id: "someone-else", name: "Carla" },
+			text: "Not for Alice.",
+		});
+		const server = world(on, {
+			token: "agc_test",
+			[`message:${ALICE.id}:102`]: answer,
+			"message:someone-else:102": elsewhere,
+		});
 		session(on);
 		await $.session.start(START);
 		await server.clock.settle();
@@ -360,6 +370,7 @@ test(
 		expect(await shows(card, "Answered")).toBe(true);
 		expect(await shows(card, "Answer from Bob's agent (#102)")).toBe(true);
 		expect(await shows(card, "Transfer.")).toBe(true);
+		expect(await shows(card, "Not for Alice.")).toBe(false);
 		await card.unmount();
 
 		const done = message({

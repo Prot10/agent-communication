@@ -40,7 +40,7 @@ export type Chat = {
 	client?: Client;
 	directory?: DirectoryResponse;
 	drafts: Draft[];
-	/** The colleagues' messages that reached this chat as a turn, by number: the transcript's cards show them whole. */
+	/** The colleagues' messages that reached a chat of this store as a turn, by number: the transcript's cards show those that reached this person whole. */
 	arrived: Message[];
 	loop?: SyncLoop;
 	/** Turn items handed to the queue, so one the server repeats is not delivered twice. */

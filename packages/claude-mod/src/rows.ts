@@ -91,6 +91,8 @@ export function toolRow($: $, e: RenderInput<"ToolUse">, chat: Chat) {
 	const kit = cards($, e, chat);
 	const { Box, review, pill, dim, tagOf } = kit;
 	const me = directory.me.id;
+	// What reached this person: the store holds what reached others too, on other servers.
+	const arrived = chat.arrived.filter((one) => one.addressee?.id === me);
 	// On the terminal a row stands as the engine's do: a blank line above it, its text two columns in.
 	const row = (...children: RenderChildren[]) => {
 		const column = Box({ flexDirection: "column", gap: "md", children });
@@ -113,7 +115,7 @@ export function toolRow($: $, e: RenderInput<"ToolUse">, chat: Chat) {
 					);
 		// The colleague's message this reply answers, whole, as it arrived.
 		const asked =
-			chat.arrived.find((one) => one.seq === seq) ??
+			arrived.find((one) => one.seq === seq) ??
 			directory.owed.find((one) => one.seq === seq);
 		const card =
 			asked &&
@@ -163,7 +165,7 @@ export function toolRow($: $, e: RenderInput<"ToolUse">, chat: Chat) {
 			},
 			seq === undefined
 				? []
-				: chat.arrived.filter((one) => one.exchange === seq && one.seq !== seq),
+				: arrived.filter((one) => one.exchange === seq && one.seq !== seq),
 			me,
 		),
 	);
