@@ -4,6 +4,7 @@ import { expect, test } from "claude-code/testing";
 import {
 	ALICE,
 	CHAT,
+	DESIGN,
 	DEVICE,
 	directory,
 	message,
@@ -926,5 +927,43 @@ test(
 		await server.clock.advance(120_000);
 		expect(await shows(pane, DOWN.body.message)).toBe(false);
 		expect(await band.findAll({ type: "Text" })).toEqual([]);
+	},
+);
+
+test(
+	"the Topics tab is a section a space: the person's role, its owners and members, its topics, or that it has none",
+	OPTIONS,
+	async ($, on) => {
+		const server = world(on);
+		server.directory = directory({ spaces: [DESIGN] });
+		session(on);
+		await $.session.start(START);
+		await server.clock.settle();
+		const pane = await $.ui.mount(PANE);
+		await pane.press({ key: "tab-topics" });
+
+		// Each space as it is drawn: its name, the person's role, who is in it, then its topics.
+		const drawn = (await pane.findAll({ type: "Text" })).map(
+			(text) => text.text,
+		);
+		const order = [
+			"Team",
+			"Your role: owner",
+			"Owners: Alice (you). Members: Bob.",
+			" Team/general ",
+			"Members: Alice (you) and Bob.",
+			"Design",
+			"Your role: member",
+			"Owners: Carla. Members: Alice (you).",
+			"No topic in this space yet.",
+		];
+		const at = order.map((text) => drawn.indexOf(text));
+		expect(at.every((index) => index >= 0)).toBe(true);
+		expect([...at].sort((a, b) => a - b)).toEqual(at);
+		expect(
+			(await texts(pane, "weight", "bold")).map((text) => text.text),
+		).toEqual(["Team", "Design"]);
+		// The topic keeps its card and its presses inside its space.
+		expect(await pane.find({ key: `unbind-${TOPIC.id}` })).toBeDefined();
 	},
 );
