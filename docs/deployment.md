@@ -30,10 +30,44 @@ Other settings and their defaults: `packages/server/src/config.ts`. A setting na
 
 - **The image.** `docker compose up` pulls `ghcr.io/prot10/agentlane-server`. No image is published yet: until the first release, `docker compose up -d --build` builds it from the checkout (not tried in that form: the test builds with `npm run build:image` and lays `test/compose.test.yaml` over `compose.yaml`). After the first release, check on the package page that the image is public (not tried).
 - **An existing PostgreSQL** (18 or later): run the image alone with `DATABASE_URL` and `DATABASE_PASSWORD_FILE`. The server creates its tables at start. Not tried outside `compose.yaml`.
-- **Upgrade**: set `AGENTLANE_VERSION`, `docker compose pull && docker compose up -d --wait`. Migrations run at start and only go forward: back up first.
+- **Upgrade**: from a version before the rename, [the steps below](#upgrading-from-agent-communication). Otherwise set `AGENTLANE_VERSION`, `docker compose pull && docker compose up -d --wait`. Migrations run at start and only go forward: back up first.
 - **Backup**: `docker compose exec postgres pg_dump -U agentlane agentlane > backup.sql`. Not tried.
 - **Several copies of the server** on one database work: each is woken by PostgreSQL `LISTEN/NOTIFY` (server tests). Not tried behind a load balancer.
 - **A mail relay that needs no login**: `SMTP_URL=smtp://relay.example.org:25` and an empty `secrets/smtp_password`. The server uses STARTTLS when the relay offers it.
+
+### Upgrading from agent-communication
+
+Until 14 Dec 2026 the project was called Agent Communication ([decisions](decisions.md), 22). Its `compose.yaml` ran the project `agentcomm`, whose database and role were `agentcomm`. The new `compose.yaml` runs the project `agentlane`, so Compose looks for the volume `agentlane_postgres` and creates it empty ([project name](https://docs.docker.com/compose/how-tos/project-name/), [volumes](https://docs.docker.com/reference/compose-file/volumes/#external)), and the PostgreSQL image creates the role and database `agentlane` only in an empty data directory ([postgres image](https://hub.docker.com/_/postgres#environment-variables)). The data moves with a dump and a restore. In the folder of the deployment, before pulling the new version:
+
+```bash
+docker compose stop server
+docker compose exec -T postgres pg_dump -U agentcomm -d agentcomm \
+  --format=custom --no-owner --no-privileges > agentcomm.dump
+docker compose down                     # keeps the volume agentcomm_postgres
+git remote set-url origin https://github.com/Prot10/agentlane.git
+git pull
+```
+
+In `.env`, rename `AGENTCOMM_VERSION` to `AGENTLANE_VERSION` if it is set, and change the name in `MAIL_FROM` if you want. `secrets/` stays as it is. Then start the new database alone, restore into it, and start the server:
+
+```bash
+docker compose up -d --wait postgres
+docker compose exec -T postgres pg_restore -U agentlane -d agentlane \
+  --no-owner --no-privileges --exit-on-error < agentcomm.dump
+docker compose up -d --wait             # --build until an image is published
+curl http://127.0.0.1:8080/healthz      # {"status":"ok"}
+```
+
+- `docker compose down` removes the containers and the network, not the named volume ([down](https://docs.docker.com/reference/cli/docker/compose/down/#options)): `agentcomm_postgres` stays as it was, to go back to the old version.
+- `--format=custom` writes a file for `pg_restore`; `--no-owner` and `--no-privileges` leave out the old role's ownership and grants ([pg_dump](https://www.postgresql.org/docs/current/app-pgdump.html)), so every object belongs to `agentlane`, the user that restores ([pg_restore](https://www.postgresql.org/docs/current/app-pgrestore.html)). `--exit-on-error` stops at the first error.
+- The server must not start before the restore: it would create its tables in the empty database. Hence `up postgres` first.
+- Machines stay linked: tokens issued as `agc_` keep working, new ones start with `agl_`. Each person still installs the renamed plugin ([below](#moving-from-the-agent-communication-plugin)).
+- Once the new server works: `docker volume rm agentcomm_postgres` and delete `agentcomm.dump`.
+- `git remote set-url` is optional: GitHub redirects the old address ([renaming a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/renaming-a-repository)).
+
+Tried on 14 Dec 2026 with Docker Desktop (Compose 2.38.2) and `postgres:19`: the `compose.yaml` of `main` before the rename, built from its checkout, with two people linked, a space, a topic and a question; then these steps, with `git pull` replaced by the new files. After them the old `agc_` tokens answered, the space, topic and question were there, every table belonged to `agentlane`, the only roles were `agentlane` and PostgreSQL's own, and a new link got an `agl_` token. Commands and output: the pull request of #6. Not tried: an image pulled from GitHub, rootless podman.
+
+A server run alone on an existing PostgreSQL needs no move: it uses the database `DATABASE_URL` names, whatever its name. Several copies of the server on one database are upgraded together: the old ones wake each other on the channel `agentcomm`, the new ones on `agentlane`.
 
 ### Without an open port
 
