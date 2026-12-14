@@ -9,7 +9,7 @@ import { join } from "node:path";
 import type { DeviceStartResponse } from "@agentlane/protocol";
 
 export const SERVER_URL = "http://127.0.0.1:18080";
-const MAILPIT_URL = "http://127.0.0.1:18025";
+export const MAILPIT_URL = "http://127.0.0.1:18025";
 export const ADMIN = "alice@example.test";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -86,7 +86,11 @@ export async function link(email: string, name: string): Promise<string> {
 				`${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`,
 			)
 		).json();
-		code = found.messages[0]?.Subject.slice(0, 6) ?? "";
+		// The newest code mail: an invitation's email reaches the same address.
+		code =
+			(found.messages as { Subject: string }[])
+				.find((message) => /^\d{6} /.test(message.Subject))
+				?.Subject.slice(0, 6) ?? "";
 		if (!code) await new Promise((resolve) => setTimeout(resolve, 100));
 	}
 	await post(

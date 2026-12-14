@@ -3,7 +3,15 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { after, before, test } from "node:test";
-import { ADMIN, call, down, link, SERVER_URL, up } from "./stack.ts";
+import {
+	ADMIN,
+	call,
+	down,
+	link,
+	MAILPIT_URL,
+	SERVER_URL,
+	up,
+} from "./stack.ts";
 
 before(up, { timeout: 600_000 });
 after(down);
@@ -26,9 +34,19 @@ test("a person signs in with the mailed code and two people exchange a question 
 	const alice = await link(ADMIN, "Alice");
 	const space = (await call(alice, "POST", "/v1/spaces", { name: "Team" })).body
 		.id;
-	await call(alice, "POST", `/v1/spaces/${space}/invitations`, {
+	const invited = await call(alice, "POST", `/v1/spaces/${space}/invitations`, {
 		email: "bob@example.test",
 	});
+	assert.deepEqual(invited.body, { status: "invited", email: "sent" });
+	const mails = await (
+		await fetch(
+			`${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent("to:bob@example.test")}`,
+		)
+	).json();
+	assert.deepEqual(
+		mails.messages.map((mail: { Subject: string }) => mail.Subject),
+		['Alice invited you to "Team" on AgentLane'],
+	);
 	const bob = await link("bob@example.test", "Bob");
 	const topic = (
 		await call(alice, "POST", `/v1/spaces/${space}/topics`, { name: "general" })
