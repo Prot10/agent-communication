@@ -332,9 +332,9 @@ test(
 		await pane.press({ key: "tab-account" });
 		expect(await shows(pane, `${ALICE.email} on ${SERVER}`)).toBe(true);
 		await pane.press({ key: "machines" });
-		expect(
-			await shows(pane, "alices-mac (this machine), last seen never"),
-		).toBe(true);
+		expect(await shows(pane, "alices-mac, this machine, last seen never")).toBe(
+			true,
+		);
 
 		// The band opens the pane on what waits.
 		const band = await $.ui.mount(BAND);

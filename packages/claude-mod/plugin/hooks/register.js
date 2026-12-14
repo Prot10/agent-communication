@@ -355,7 +355,7 @@ async function accountCards($, chat, client, directory, serverUrl, kit) {
 			label: "Unlink this machine",
 			onPress: press($, chat, () => unlink($, chat))
 		})),
-		...(isOpen ? devices : []).map((device) => beside(dim(`${device.name}${device.is_current ? " (this machine)" : ""}, last seen ${device.last_seen_at?.slice(0, 10) ?? "never"}`), !device.is_current && Button({
+		...(isOpen ? devices : []).map((device) => beside(dim(`${device.name}${device.is_current ? ", this machine" : ""}, last seen ${device.last_seen_at?.slice(0, 10) ?? "never"}`), !device.is_current && Button({
 			key: `revoke-${device.id}`,
 			label: "Revoke",
 			onPress: press($, chat, async () => {

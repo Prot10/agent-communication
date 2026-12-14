@@ -48,7 +48,7 @@ export async function accountCards(
 		...(isOpen ? devices : []).map((device) =>
 			beside(
 				dim(
-					`${device.name}${device.is_current ? " (this machine)" : ""}, last seen ${device.last_seen_at?.slice(0, 10) ?? "never"}`,
+					`${device.name}${device.is_current ? ", this machine" : ""}, last seen ${device.last_seen_at?.slice(0, 10) ?? "never"}`,
 				),
 				!device.is_current &&
 					Button({
