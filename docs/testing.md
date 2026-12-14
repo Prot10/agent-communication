@@ -35,6 +35,8 @@ On 14 Dec 2026 the Account tab's list of machines (issue 32) was tried in Claude
 
 On 14 Dec 2026 a machine was linked for real (issue 29): the server of the checkout on PostgreSQL 19 and Mailpit, Claude Code 2.1.337 with the checkout's plugin in tmux, a stand-in `hostname` that printed `laptop` (the real one is personal). The grant, the approval page, the sign-in email and `/v1/me` all said `laptop (macOS)`; under My machines, docked at 39 columns in a 110-column window and inline in a 50-column one, it read "laptop (macOS), this machine, last seen 2026-12-14", beside a second device linked through the routes as `laptop (WSL)`. The Link press waits for the approval, which takes minutes, so the engine said "ui.press hook skipped: ran past its 10s budget"; the link went on and finished. Again after the rebase on the list of machines that opens and closes (issue 32) and Revoke on its machine's line (issue 31): unlinked, linked again, the same name on the grant, the page and the email; with the list open ("Hide machines"), docked and inline in a 50-column window, "laptop (WSL), last seen never" with Revoke on its line and "laptop (macOS), this machine, last seen 2026-12-14".
 
+On 14 Dec 2026 the Topics tab's spaces (#33) were looked at in Claude Code 2.1.337 inside tmux, against a server from the checkout with four people linked through the real sign-in flow. Ada owns a space with two topics and is a member of an empty one; Cleo owns the empty one and is a member of the other, and is in only one of its topics; Dan is in the empty one alone. Ada, Cleo and Dan were each seen docked at 39 columns in a 110-column window, and Ada also inline in a 50-column one. Each space showed its name, "Your role: owner" or "member", its owners and members with the person marked "(you)", then its topics, each naming its members, or "No topic in this space yet." Names wrap by words in the dock. On the terminal a section is set apart from the next by one blank row, the same as between two cards, and by its bold name.
+
 ## Review
 
 A second agent read the gate, the delivery and the server's rules without the author's notes (6 Dec 2026). Fixed after it, each with a test unless marked:
@@ -69,5 +71,7 @@ The Mac's DNS servers did not answer that day. The base images were fetched from
 - A task claim that expires between two real sessions: server tests only.
 - The server behind a proxy, on Linux, on amd64, or against a PostgreSQL other than the one of `compose.yaml`.
 - `/clear`, a resumed chat and a second machine of the same person with the product mod.
+- The Topics tab's spaces in the desktop app's pane docked at the side (about 370 px) and inline: only the terminal was looked at.
+- A person in no space on a real server ("You are in no space yet."): only the mod test covers it.
 
 The checks that need a person at the app are listed in [decisions](decisions.md#to-try).
