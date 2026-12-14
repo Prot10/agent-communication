@@ -443,7 +443,7 @@ function layout({ Box, Text, Button, Select }, isTerminal, columns) {
 				flexShrink: 1,
 				minWidth: 0,
 				children: [subject]
-			}), Box({
+			}), controls.some(Boolean) && Box({
 				flexDirection: "row",
 				flexShrink: 0,
 				alignItems: "center",
