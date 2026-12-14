@@ -58,7 +58,7 @@ The Mac's DNS servers did not answer that day. The base images were fetched from
 - The frame of a question was not measured as planned (10 headless runs per wording, counting answers, refusals and refused calls): one wording was used, and it worked in the two end-to-end runs.
 - A work request between two real sessions (accepting needs a press), an answer with a question, context for a third member: covered by the server and mod tests, not end to end.
 - A task claim that expires between two real sessions: server tests only.
-- The server behind a proxy, on Linux, on amd64, or against a PostgreSQL other than the one of `compose.yaml`.
+- The server against a PostgreSQL other than the one of `compose.yaml`. Since these results it ran on Linux and amd64 with rootless podman, on 8 Dec 2026 also behind the example proxy ([deployment](deployment.md#the-example-proxy)); no test covers the proxy.
 - `/clear`, a resumed chat and a second machine of the same person with the product mod.
 
 The checks that need a person at the app are listed in [decisions](decisions.md#to-try).
