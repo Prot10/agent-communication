@@ -2107,6 +2107,23 @@ async function link($, chat, serverUrl) {
 		redraw($);
 	}
 }
+/**
+* The Link press: starts the link flow and returns at once. The flow waits
+* for the approval for minutes, and a press that awaits it runs past the 10 s
+* the engine gives a hook (HookBudget), whose `$.clock.sleep` counts against
+* it; work left running after a hook returns goes on, as the sync loop does.
+* The code, the end and a failure reach the band and the pane through
+* `chat.link`, the read after it and `chat.problem`, each with a redraw. A
+* press while a flow runs starts no second one.
+*/
+const linkPress = ($, chat, serverUrl) => () => {
+	if (chat.isLinking) return;
+	chat.isLinking = true;
+	chat.problem = void 0;
+	link($, chat, serverUrl).then(() => refresh($, chat)).catch((error) => failed($, chat, error)).finally(() => {
+		chat.isLinking = false;
+	});
+};
 /** Revokes this machine's token on the server and forgets it here. */
 async function unlink($, chat) {
 	const current = (await chat.client?.me())?.devices.find((device) => device.is_current);
@@ -2299,7 +2316,7 @@ async function band($, e, chat, serverUrl) {
 	const open = () => openPane($, chat, "inbox");
 	if ((await $.ui.panes()).some((one) => one.id === "agentlane" && one.isShown)) return void 0;
 	if (chat.link) return say(`type the code ${chat.link.userCode} at ${chat.link.url}`, "Open panel", open);
-	if (!chat.client) return say("this machine is not linked", "Link", press($, chat, () => link($, chat, serverUrl)));
+	if (!chat.client) return say("this machine is not linked", "Link", linkPress($, chat, serverUrl));
 	const draft = chat.drafts[0];
 	const work = undrafted(chat).find((one) => isWaitingWork(one) && answers(one.topic.id) === "here");
 	const first = draft ? review(draft) : work && request(work);
@@ -2341,7 +2358,7 @@ async function pane($, e, chat, serverUrl) {
 		key: "link",
 		label: "Link this machine",
 		variant: "primary",
-		onPress: press($, chat, () => link($, chat, serverUrl))
+		onPress: linkPress($, chat, serverUrl)
 	})));
 	if (!chat.directory) return chat.problem ? page(headline("Cannot reach the server"), ...notice, line(`This machine stays linked. The panel fills when ${serverUrl} answers again.`), row(Button({
 		key: "retry",
