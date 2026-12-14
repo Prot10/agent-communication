@@ -5,13 +5,8 @@
 // drafted reply, accepting work, binding a chat and switching a topic to
 // automatic are presses here, never calls of the agent.
 import { workFrame } from "@agentcomm/client-core";
-import type { Device, Message, Mode } from "@agentcomm/protocol";
-import type {
-	PluginState,
-	RenderChildren,
-	RenderInput,
-	RenderSurface,
-} from "claude-code";
+import type { Device, Message } from "@agentcomm/protocol";
+import type { RenderChildren, RenderInput, RenderSurface } from "claude-code";
 import {
 	type $,
 	bindingOf,
@@ -25,6 +20,12 @@ import {
 	TITLE,
 	TOOLS,
 } from "./chat.ts";
+import { accountCards } from "./panel/account.ts";
+import { inboxCards } from "./panel/inbox.ts";
+import { strip, TAB, type Tab } from "./panel/layout.ts";
+import { taskCards } from "./panel/tasks.ts";
+import { topicCards } from "./panel/topics.ts";
+import { waitingCards } from "./panel/waiting.ts";
 import { shapes, type Tag, tagger } from "./shapes.ts";
 import {
 	clientFor,
@@ -33,11 +34,7 @@ import {
 	forgetToken,
 	storeToken,
 } from "./sync.ts";
-import { bindChat, exposure, listed, sendable } from "./tools.ts";
-
-type Tab = PluginState["agent-communication"]["tab"];
-/** Where the host keeps the tab the pane shows: a press writes it, and the pane that read it is drawn again. */
-const TAB = { plugin: "agent-communication", key: "tab" } as const;
+import { listed, sendable } from "./tools.ts";
 
 /** Opens the pane, on a tab when one is named, and reads the server again: it shows what holds now, not what the last sync left. */
 export async function openPane($: $, chat: Chat, tab?: Tab): Promise<void> {
@@ -47,7 +44,7 @@ export async function openPane($: $, chat: Chat, tab?: Tab): Promise<void> {
 }
 
 /** Runs what a press asked for and reads the server again; a failure becomes the panel's notice. */
-const press =
+export const press =
 	($: $, chat: Chat, act: () => Promise<unknown> = async () => undefined) =>
 	() =>
 		act()
@@ -68,15 +65,15 @@ async function copyCode(
 	);
 }
 
-const isWaitingWork = (message: Message) =>
+export const isWaitingWork = (message: Message) =>
 	message.kind === "work_request" && message.work_state === "submitted";
-const isWork = (message: Message) => message.kind === "work_request";
+export const isWork = (message: Message) => message.kind === "work_request";
 
 /** The machines of this person, read when the pane asks for them. */
-const machines = new Map<Chat, Device[]>();
+export const machines = new Map<Chat, Device[]>();
 
 /** The drafts being edited, each with what its field holds: Save has no other way to read it. */
-const typed = new Map<number, string>();
+export const typed = new Map<number, string>();
 
 /** Links this machine: shows the code to type on the server's page, then waits for the approval. */
 async function link($: $, chat: Chat, serverUrl: string): Promise<void> {
@@ -101,7 +98,7 @@ async function link($: $, chat: Chat, serverUrl: string): Promise<void> {
 }
 
 /** Revokes this machine's token on the server and forgets it here. */
-async function unlink($: $, chat: Chat): Promise<void> {
+export async function unlink($: $, chat: Chat): Promise<void> {
 	const current = (await chat.client?.me())?.devices.find(
 		(device) => device.is_current,
 	);
@@ -122,7 +119,11 @@ async function discardDraft($: $, draft: Draft): Promise<void> {
 }
 
 /** Keeps the person's edit of a draft and closes its field. */
-async function saveDraft($: $, draft: Draft, text: string): Promise<void> {
+export async function saveDraft(
+	$: $,
+	draft: Draft,
+	text: string,
+): Promise<void> {
 	if (text !== draft.text)
 		await $.store.set(draftKey(draft.seq), {
 			...draft,
@@ -150,7 +151,7 @@ const count = (n: number, one: string, many: string): string =>
 	`${n} ${n === 1 ? one : many}`;
 
 /** What the person owes and no draft answers yet. */
-const undrafted = (chat: Chat): Message[] =>
+export const undrafted = (chat: Chat): Message[] =>
 	(chat.directory?.owed ?? []).filter(
 		(message) => !chat.drafts.some((draft) => draft.seq === message.seq),
 	);
@@ -176,11 +177,11 @@ function waiting(chat: Chat): { total: number; words: string[] } {
 }
 
 /** Who sent a message, and the number the agent knows it by. */
-const from = (message: Message): string =>
+export const from = (message: Message): string =>
 	`From ${message.sender.name} (#${message.seq})`;
 
 /** What a draft is, as its card names it. */
-const draftKind = (draft: Draft): string =>
+export const draftKind = (draft: Draft): string =>
 	draft.kind === "work_result"
 		? `Work result to review: ${draft.outcome ?? "completed"}`
 		: draft.kind === "answer_question"
@@ -333,6 +334,9 @@ export function cards($: $, e: Parameters<typeof shapes>[1], chat: Chat) {
 	};
 }
 
+/** What the tabs of the pane draw with: the shapes and the shared cards. */
+export type Kit = ReturnType<typeof cards>;
+
 /**
  * The band: the first thing the person can settle in a press, as its card,
  * then how much waits when that is more. Undefined when nothing needs them,
@@ -398,65 +402,25 @@ export function hint(chat: Chat): string | undefined {
 		: undefined;
 }
 
-const MODES: { value: Mode; label: string }[] = [
-	{ value: "review", label: "Review: you send each reply" },
-	{ value: "automatic", label: "Automatic: replies are sent at once" },
-	{ value: "off", label: "Off: takes no questions" },
-];
-
-/** What Enter does in a draft's field. */
-const SAVE = "save";
-
-/** The columns the terminal keeps beside a field in focus for what Enter does. */
-const hintColumns = (submitLabel: string): number => submitLabel.length + 4;
-
-/** Rows that show a draft whole where they can, wrapped by words, and one more to write on. */
-function rowsFor(text: string, columns: number): number {
-	let rows = 0;
-	for (const line of text.split("\n")) {
-		let used = 0;
-		rows += 1;
-		for (const word of line.split(" ")) {
-			if (used > 0 && used + 1 + word.length > columns) {
-				rows += 1;
-				used = 0;
-			}
-			used += (used > 0 ? 1 : 0) + word.length;
-		}
-	}
-	return Math.min(12, Math.max(3, rows + 1));
-}
-
 export async function pane(
 	$: $,
 	e: RenderInput<"Pane">,
 	chat: Chat,
 	serverUrl: string,
 ) {
+	const kit = cards($, e, chat);
 	const {
 		Text,
 		Button,
-		Input,
-		Select,
 		Link,
 		Progress,
 		column,
 		dim,
 		row,
-		pill,
 		frame,
-		tabs,
 		headline,
 		line,
-		card,
-		tagOf,
-		answers,
-		message,
-		draftTag,
-		addressed,
-		review,
-		request,
-	} = cards($, e, chat);
+	} = kit;
 	const page = (...children: RenderChildren[]) => column("md", children);
 	const notice = chat.problem
 		? [frame("error", [line(chat.problem, "error")])]
@@ -524,7 +488,6 @@ export async function pane(
 			: page(Progress({ label: `Connecting to ${serverUrl}` }));
 	}
 	const { client, directory } = chat;
-	const owed = undrafted(chat);
 	// The small seat of the desktop app shows the state and takes no press.
 	if (e.props.placement === "widget") {
 		const needs = waiting(chat).words;
@@ -537,261 +500,42 @@ export async function pane(
 		]);
 	}
 
-	const reviews = chat.drafts.map((draft) => {
-		const text = typed.get(draft.seq);
-		if (text === undefined) return review(draft);
-		return card(
-			draftTag(draft),
-			draftKind(draft),
-			[],
-			[
-				dim(addressed(draft), 4),
-				Input({
-					key: `draft-${draft.seq}`,
-					placeholder: "Write the reply",
-					rows: rowsFor(text, e.props.bodyColumns - hintColumns(SAVE)),
-					value: draft.text,
-					submitLabel: SAVE,
-					onInput: (now) => void typed.set(draft.seq, now),
-					onSubmit: (now) =>
-						void press($, chat, () => saveDraft($, draft, now))(),
-				}),
-				row(
-					Button({
-						key: `save-${draft.seq}`,
-						label: "Save",
-						variant: "primary",
-						onPress: press($, chat, () =>
-							saveDraft($, draft, typed.get(draft.seq) ?? draft.text),
-						),
-					}),
-					Button({
-						key: `cancel-${draft.seq}`,
-						label: "Cancel",
-						onPress: () => {
-							typed.delete(draft.seq);
-							redraw($);
-						},
-					}),
-				),
-			],
-		);
-	});
-	const requests = owed.filter(isWaitingWork).map(request);
-	const questions = owed
-		.filter((one) => !isWork(one))
-		.map((question) =>
-			message(
-				question,
-				question.kind === "answer_question" ? "Question back" : "Question",
-				from(question),
-				[
-					dim(
-						{
-							here: "No reply is drafted yet. Ask your agent to answer.",
-							elsewhere: "The chat you bound to this topic answers it.",
-							nowhere:
-								"No chat of yours answers in this topic. Bind one in Topics.",
-						}[answers(question.topic.id)],
-					),
-				],
-			),
-		);
-	const inbox = [...reviews, ...requests, ...questions];
-
-	const awaited = directory.awaited.map((one) =>
-		message(
-			one,
-			isWork(one) ? "Work you asked for" : "Your question",
-			`To ${one.addressee?.name ?? "?"} (#${one.seq})`,
-		),
-	);
-
-	const tasks = [
-		...owed
-			.filter((one) => isWork(one) && !isWaitingWork(one))
-			.map((work) => message(work, "Work you accepted", from(work))),
-		...directory.tasks.map((task) =>
-			card(
-				tagOf(task.topic),
-				`Task #${task.id}`,
-				[
-					pill(
-						`yours until ${task.lease_until?.slice(11, 16) ?? "?"} UTC`,
-						"inactive",
-					),
-				],
-				[line(task.title)],
-			),
-		),
-	];
-
-	const folder = await $.session.root();
-	const topics = directory.spaces
-		.flatMap((space) => space.topics)
-		.map((topic) => {
-			const tag = tagOf(topic);
-			const mine = topic.members.find(
-				(member) => member.id === directory.me.id,
-			);
-			if (!mine)
-				return {
-					rank: 3,
-					card: card(
-						tag,
-						"",
-						[pill("Not a member", "inactive")],
-						[dim("You own the space and are not a member of this topic.")],
-					),
-				};
-			const others = topic.members
-				.filter((member) => member !== mine)
-				.map((member) => member.name);
-			const place = answers(topic.id);
-			const mode = Select({
-				key: `mode-${topic.id}`,
-				value: mine.mode,
-				options: MODES,
-				onSelect: (picked) =>
-					void press($, chat, () =>
-						client.setMine(topic.id, { mode: picked as Mode }),
-					)(),
-			});
-			return {
-				rank: place === "here" ? 0 : place === "elsewhere" ? 1 : 2,
-				card: card(
-					tag,
-					"",
-					[
-						{
-							here: pill("This chat answers", "permission"),
-							elsewhere: pill("Another chat answers", "inactive"),
-							nowhere: pill("No chat answers", "inactive"),
-						}[place],
-						mine.mode === "automatic" && pill("Automatic", "warning"),
-						mine.mode === "off" && pill("Off", "inactive"),
-					],
-					[
-						topic.description !== "" && line(topic.description),
-						place !== "here" &&
-							others.length > 0 &&
-							dim(`With ${listed(others)}.`),
-						place === "here" &&
-							dim(
-								mine.mode === "off"
-									? "Switched off: questions to you in this topic are refused."
-									: exposure(others, folder),
-							),
-						row(
-							place === "here"
-								? Button({
-										key: `unbind-${topic.id}`,
-										label: "Unbind",
-										onPress: press($, chat, () => client.unbind(topic.id)),
-									})
-								: Button({
-										key: `bind-${topic.id}`,
-										label: "Bind this chat",
-										onPress: press($, chat, () => bindChat($, chat, topic.id)),
-									}),
-							mode,
-						),
-					],
-				),
-			};
-		})
-		.sort((a, b) => a.rank - b.rank)
-		.map((topic) => topic.card);
-
-	const devices = machines.get(chat);
-	const account = [
-		column("sm", [
-			Text({ weight: "semibold", children: [directory.me.name] }),
-			dim(`${directory.me.email} on ${serverUrl}`),
-		]),
-		row(
-			Button({
-				key: "machines",
-				label: "My machines",
-				onPress: press(
-					$,
-					chat,
-					async () => void machines.set(chat, (await client.me()).devices),
-				),
-			}),
-			Button({
-				key: "unlink",
-				label: "Unlink this machine",
-				onPress: press($, chat, () => unlink($, chat)),
-			}),
-		),
-		...(devices ?? []).map((device) =>
-			row(
-				dim(
-					`${device.name}${device.is_current ? " (this machine)" : ""}, last seen ${device.last_seen_at?.slice(0, 10) ?? "never"}`,
-				),
-				!device.is_current &&
-					Button({
-						key: `revoke-${device.id}`,
-						label: "Revoke",
-						onPress: press($, chat, async () => {
-							await client.revoke(device.id);
-							machines.set(chat, (await client.me()).devices);
-						}),
-					}),
-			),
-		),
-	];
-
-	/** A tab's cards, or what it says when it holds none. */
-	const orSay = (cards: RenderChildren[], empty: string) =>
-		cards.length > 0 ? cards : [line(empty)];
-	// A count beside a name is of what is pending, not of what merely exists.
-	const all: {
-		id: Tab;
-		name: string;
-		count?: number;
-		cards: RenderChildren[];
-	}[] = [
-		{
-			id: "inbox",
-			name: "Inbox",
-			count: inbox.length,
-			cards: orSay(inbox, "Nothing waits on you."),
-		},
-		{
-			id: "waiting",
-			name: "Waiting",
-			count: awaited.length,
-			cards: orSay(awaited, "You wait on no one."),
-		},
-		{
-			id: "topics",
-			name: "Topics",
-			cards: orSay(
-				topics,
-				"No topic yet. Ask your agent to create a space and a topic.",
-			),
-		},
-		{
-			id: "tasks",
-			name: "Tasks",
-			count: tasks.length,
-			cards: orSay(tasks, "Your agent holds no task and no accepted work."),
-		},
-		{ id: "account", name: "Account", cards: account },
-	];
-	const open = (await $.state.get(TAB)).value ?? "inbox";
+	const inbox = inboxCards($, e, chat, kit);
+	const awaited = waitingCards(directory, kit);
+	const tasks = taskCards(chat, directory, kit);
+	const topics = await topicCards($, chat, client, directory, kit);
+	const account = accountCards($, chat, client, directory, serverUrl, kit);
 	return page(
 		...notice,
-		tabs(
-			all.map(({ id, name, count: n }) => ({
-				key: `tab-${id}`,
-				label: n ? `${name} ${n}` : name,
-				isOpen: id === open,
-				onPress: () => $.state.set(TAB, id),
-			})),
-		),
-		...(all.find((one) => one.id === open)?.cards ?? []),
+		...(await strip($, kit, [
+			{
+				id: "inbox",
+				name: "Inbox",
+				count: inbox.length,
+				cards: inbox,
+				empty: "Nothing waits on you.",
+			},
+			{
+				id: "waiting",
+				name: "Waiting",
+				count: awaited.length,
+				cards: awaited,
+				empty: "You wait on no one.",
+			},
+			{
+				id: "topics",
+				name: "Topics",
+				cards: topics,
+				empty: "No topic yet. Ask your agent to create a space and a topic.",
+			},
+			{
+				id: "tasks",
+				name: "Tasks",
+				count: tasks.length,
+				cards: tasks,
+				empty: "Your agent holds no task and no accepted work.",
+			},
+			{ id: "account", name: "Account", cards: account },
+		])),
 	);
 }
