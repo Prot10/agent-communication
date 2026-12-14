@@ -48,6 +48,8 @@ function createClient(transport, baseUrl, token) {
 		directory: () => call("GET", "/v1/directory"),
 		createSpace: (request) => call("POST", "/v1/spaces", request),
 		invite: (spaceId, email) => call("POST", `/v1/spaces/${spaceId}/invitations`, { email }),
+		/** The addresses invited to a space that have not signed in yet. Owners only. */
+		invitations: (spaceId) => call("GET", `/v1/spaces/${spaceId}/invitations`),
 		/** Takes a person out of a space, its topics and their bindings in it. Owners only. */
 		removeSpaceMember: (spaceId, userId) => call("DELETE", `/v1/spaces/${spaceId}/members/${userId}`),
 		createTopic: (spaceId, request) => call("POST", `/v1/spaces/${spaceId}/topics`, request),

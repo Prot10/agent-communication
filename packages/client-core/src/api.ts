@@ -12,6 +12,7 @@ import type {
 	DirectoryResponse,
 	HistoryQuery,
 	HistoryResponse,
+	InvitationsResponse,
 	InviteResponse,
 	MeResponse,
 	Message,
@@ -129,6 +130,9 @@ export function createClient(
 			call<InviteResponse>("POST", `/v1/spaces/${spaceId}/invitations`, {
 				email,
 			}),
+		/** The addresses invited to a space that have not signed in yet. Owners only. */
+		invitations: (spaceId: string) =>
+			call<InvitationsResponse>("GET", `/v1/spaces/${spaceId}/invitations`),
 		/** Takes a person out of a space, its topics and their bindings in it. Owners only. */
 		removeSpaceMember: (spaceId: string, userId: string) =>
 			call<void>("DELETE", `/v1/spaces/${spaceId}/members/${userId}`),
