@@ -4,6 +4,7 @@ import { readConfig } from "./config.ts";
 import { connect, migrate } from "./db.ts";
 import { Hub } from "./hub.ts";
 import { createMailer } from "./mail.ts";
+import { stop } from "./stop.ts";
 
 const config = readConfig();
 const sql = connect(config.DATABASE_URL, config.DATABASE_PASSWORD);
@@ -20,9 +21,6 @@ const server = serve({ fetch: app.fetch, port: config.PORT }, ({ port }) => {
 });
 
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
-	process.once(signal, () => {
-		// Held calls answer now, then the listener and the database close.
-		hub.close();
-		server.close(() => void sql.end());
-	});
+	// The listener closes, then the database: no call is left to use it.
+	process.once(signal, () => void stop(server, hub).then(() => sql.end()));
 }
