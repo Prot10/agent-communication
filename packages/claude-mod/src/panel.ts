@@ -22,8 +22,9 @@ import {
 } from "./chat.ts";
 import { machineName } from "./machine.ts";
 import { accountCards } from "./panel/account.ts";
+import { FOLD_ROWS, unfolded, wrappedRows } from "./panel/fold.ts";
 import { historyView } from "./panel/history.ts";
-import { inboxCards } from "./panel/inbox.ts";
+import { inboxCards, inboxSummary } from "./panel/inbox.ts";
 import { strip, TAB, type Tab } from "./panel/layout.ts";
 import { taskCards } from "./panel/tasks.ts";
 import { topicCards } from "./panel/topics.ts";
@@ -158,7 +159,7 @@ export const undrafted = (chat: Chat): Message[] =>
 	);
 
 /** What waits on the person, counted and in words: the band's row and the minimised pane. */
-function waiting(chat: Chat): { total: number; words: string[] } {
+export function waiting(chat: Chat): { total: number; words: string[] } {
 	const owed = undrafted(chat);
 	const counts = [
 		[chat.drafts.length, "reply to review", "replies to review"],
@@ -217,14 +218,43 @@ export function cards($: $, e: Parameters<typeof shapes>[1], chat: Chat) {
 		byline: string;
 		text: string;
 		isWhole?: boolean;
+		/** The message's number: in the pane, long words of a message fold under More. */
+		seq?: number;
 		more?: RenderChildren[];
 	}) => {
-		const { states = [], more = [] } = one;
-		const maxLines = isCompact ? 3 : one.isWhole ? undefined : 8;
+		const { seq, states = [] } = one;
+		const isFoldable =
+			e.component === "Pane" &&
+			!one.isWhole &&
+			seq !== undefined &&
+			wrappedRows(one.text, e.props.bodyColumns) > FOLD_ROWS;
+		const isOpen = isFoldable && unfolded.has(seq);
+		const maxLines = isCompact
+			? 3
+			: one.isWhole || isOpen
+				? undefined
+				: isFoldable
+					? FOLD_ROWS
+					: 8;
 		const words = Text({
 			...(maxLines ? { maxLines } : {}),
 			children: [one.text],
 		});
+		const more = [
+			isFoldable &&
+				Button({
+					key: `fold-${seq}`,
+					label: isOpen ? "Less" : "More",
+					plain: true,
+					dimColor: true,
+					onPress: () => {
+						if (isOpen) unfolded.delete(seq);
+						else unfolded.add(seq);
+						redraw($);
+					},
+				}),
+			...(one.more ?? []),
+		];
 		return isCompact
 			? card(
 					one.tag,
@@ -243,7 +273,15 @@ export function cards($: $, e: Parameters<typeof shapes>[1], chat: Chat) {
 			one.work_state && pill(one.work_state, "inactive"),
 		],
 	) =>
-		said({ tag: tagOf(one.topic), kind, states, byline, text: one.text, more });
+		said({
+			tag: tagOf(one.topic),
+			kind,
+			states,
+			byline,
+			text: one.text,
+			seq: one.seq,
+			more,
+		});
 	const draftTag = (draft: Draft): Tag =>
 		tagOf({ id: draft.topicId, name: draft.topicName });
 	/** Whom a draft is for, with the question it answers while the directory holds it. */
@@ -522,7 +560,7 @@ export async function pane(
 				id: "inbox",
 				name: "Inbox",
 				count: inbox.length,
-				cards: inbox,
+				cards: inbox.length > 1 ? [inboxSummary(chat, kit), ...inbox] : inbox,
 				empty: "Nothing waits on you.",
 			},
 			{

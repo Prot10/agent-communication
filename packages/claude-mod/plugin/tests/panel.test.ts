@@ -509,6 +509,79 @@ test(
 );
 
 test(
+	"in a narrow pane the Inbox says what it holds first, and long words fold under More; a draft never folds",
+	OPTIONS,
+	async ($, on) => {
+		const long = (what: string) =>
+			`${what} ${"and the logs of the second machine stop at three ".repeat(4)}`.trim();
+		const server = world(on, {
+			token: "agc_test",
+			"draft:12": draft(12, long("Pro rata, as the contract says,")),
+		});
+		session(on);
+		server.directory = directory({
+			owed: [
+				message({ seq: 12 }),
+				message({ seq: 13, text: long("Did the migration run?") }),
+			],
+			awaited: [
+				message({
+					seq: 31,
+					sender: ALICE,
+					addressee: GIULIO,
+					text: long("Which database is it?"),
+				}),
+			],
+		});
+		await $.session.start(START);
+		await server.clock.settle();
+		const pane = await $.ui.mount({
+			...PANE,
+			props: { ...PANE.props, bodyColumns: 39 },
+		});
+		const fold = async (drawing: Drawing, seq: number) =>
+			(await drawing.findAll({ type: "Button" })).find(
+				(button) => button.props.key === `fold-${seq}`,
+			)?.text;
+
+		expect(await shows(pane, /^1 reply to review · 1 question owed$/)).toBe(
+			true,
+		);
+		// The draft is whole: what is sent is what the card shows.
+		expect(
+			(await said(pane, long("Pro rata, as the contract says,")))?.props
+				.maxLines,
+		).toBeUndefined();
+		expect(await fold(pane, 12)).toBeUndefined();
+		// The question takes four rows, then More.
+		const question = long("Did the migration run?");
+		expect((await said(pane, question))?.props.maxLines).toBe(4);
+		expect(await fold(pane, 13)).toBe("More");
+		await pane.press({ key: "fold-13" });
+		expect((await said(pane, question))?.props.maxLines).toBeUndefined();
+		expect(await fold(pane, 13)).toBe("Less");
+		await pane.press({ key: "fold-13" });
+		expect((await said(pane, question))?.props.maxLines).toBe(4);
+
+		await pane.press({ key: "tab-waiting" });
+		expect(await fold(pane, 31)).toBe("More");
+
+		// Wide enough for the words, nothing folds; one thing, no summary.
+		await pane.unmount();
+		server.directory = directory({ owed: [message({ seq: 13 })] });
+		await $.command.run(REOPEN);
+		await server.clock.settle();
+		const wide = await $.ui.mount(PANE);
+		await wide.press({ key: "tab-inbox" });
+		await wide.press({ key: "discard-12" });
+		await server.clock.settle();
+		expect(await tabs(wide)).toContain("Inbox 1");
+		expect(await fold(wide, 13)).toBeUndefined();
+		expect(await shows(wide, /question owed/)).toBe(false);
+	},
+);
+
+test(
 	"a drafted reply leaves only when the person sends it, as they edited it, or is discarded",
 	OPTIONS,
 	async ($, on) => {
