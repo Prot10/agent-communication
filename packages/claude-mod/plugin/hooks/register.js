@@ -1958,7 +1958,7 @@ async function connect($, chat, serverUrl, ended) {
 	}
 }
 async function start($, chat, serverUrl, ended) {
-	const token = await $.env.get("AGENTLANE_TOKEN").catch(() => void 0) || await $.store.get(TOKEN_KEY);
+	const token = await $.env.get("AGENTLANE_TOKEN").catch(() => void 0) || await $.env.get("AGENTCOMM_TOKEN").catch(() => void 0) || await $.store.get(TOKEN_KEY);
 	if (typeof token !== "string" || token === "") return;
 	const client = clientFor($, serverUrl, token);
 	const cursorKey = `cursor:${chat.session}`;
