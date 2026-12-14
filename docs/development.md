@@ -12,6 +12,8 @@ docker compose -f compose.dev.yaml up -d --wait    # PostgreSQL 19 on 54319, Mai
 docker compose -f compose.dev.yaml --profile pg18 up -d --wait   # also PostgreSQL 18 on 54318
 ```
 
+A checkout from before the rename to AgentLane (14 Dec 2026) ran these as the project `agentcomm-dev`, with the role and database `agentcomm`. Its containers hold the same ports, so stop them first: `docker compose -p agentcomm-dev down`. The tests then need the new stack, whose role and database are `agentlane`.
+
 `npm ci` also installs Claude Code 2.1.337 as a development dependency: it validates and tests the mod on the version the mod is tested on ([decisions](decisions.md), 17). The declarations of the mod API are Anthropic's ("All rights reserved"), so they are fetched into `.tools/`, not committed.
 
 ## Layout
@@ -73,7 +75,7 @@ echo '{"server_url":"http://127.0.0.1:8080"}' | node_modules/.bin/claude plugin 
 
 The plugin is then read from `packages/claude-mod/plugin`. A chat loads it when it starts: after a new build, type `/reload-plugins` in an open chat, or it keeps the old panel.
 
-`/agentlane` opens the panel; its Link button signs the machine in. A headless session cannot link in a browser: give it a token in `AGENTLANE_TOKEN` (the end-to-end test gets one from the API, `test/stack.ts`).
+`/agentlane` opens the panel; its Link button signs the machine in. A headless session cannot link in a browser: give it a token in `AGENTLANE_TOKEN` (the end-to-end test gets one from the API, `test/stack.ts`). `AGENTCOMM_TOKEN`, its name before the rename, is read when `AGENTLANE_TOKEN` is unset.
 
 ## Rules of the mod
 
