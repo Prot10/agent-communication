@@ -371,6 +371,7 @@ export async function historyView(
 				states: [draft.by === "person" && pill("Edited by you", "inactive")],
 				byline: addressed(draft),
 				text: draft.text,
+				isWhole: true,
 			}),
 		),
 		...view.waitsOnMe
@@ -417,7 +418,15 @@ export async function historyView(
 			Progress({ label: `Reading the history of ${topic.name}` }),
 		];
 
-	const loadedSeqs = data.messages.map((message) => message.seq);
+	// The messages in order are the pages read: those fetched to make an
+	// exchange whole stand in their exchange, not in the run of messages.
+	const paged =
+		data.older === undefined
+			? view.timeline
+			: view.timeline.filter((message) => message.seq >= (data.older ?? 0));
+	const loadedSeqs = (byState ? view.timeline : paged).map(
+		(message) => message.seq,
+	);
 	const foot = column("sm", [
 		data.older !== undefined
 			? row(
@@ -438,16 +447,15 @@ export async function historyView(
 	]);
 
 	if (!byState) {
-		const lines = view.timeline.map((message) =>
-			one(message, kindOf(message), []),
-		);
+		const lines = paged.map((message) => one(message, kindOf(message), []));
 		return [
 			bar,
 			head,
 			...notice,
+			// Older messages come in above: their press stands there.
+			foot,
 			dim("Oldest first."),
 			...(lines.length > 0 ? lines : [line("No message in this topic yet.")]),
-			foot,
 		];
 	}
 

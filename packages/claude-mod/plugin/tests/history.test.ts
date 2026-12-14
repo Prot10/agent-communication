@@ -390,12 +390,18 @@ test(
 			expect(await shows(pane, text)).toBe(true);
 		expect(await dims(pane)).toContain("32 messages read, #1 to #33.");
 
+		// In order, only the page read: 1 and 2 stand in their exchange, not before 4.
+		await pane.press({ key: "history-view" });
+		expect(await dims(pane)).toContain("30 messages read, #4 to #33.");
+		expect(await shows(pane, "Is the export ready?")).toBe(false);
+
 		await pane.press({ key: "history-older" });
 		await server.clock.settle();
 		expect(reads().at(-1)).toBe("?limit=30&before=4");
 		const lines = await dims(pane);
 		expect(lines).toContain("33 messages read, #1 to #33.");
 		expect(lines).toContain("From the topic's first message.");
+		expect(await shows(pane, "Is the export ready?")).toBe(true);
 	},
 );
 
