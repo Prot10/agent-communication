@@ -53,6 +53,8 @@ export type Chat = {
 	isConnecting?: boolean;
 	/** A linking under way: what the person types, and where. */
 	link?: { userCode: string; url: string };
+	/** A link flow is running, from the press to its end, the code not yet shown included. */
+	isLinking?: boolean;
 	/** The last failure, shown in the panel until something works again. */
 	problem?: string;
 };

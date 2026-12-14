@@ -99,6 +99,27 @@ async function link($: $, chat: Chat, serverUrl: string): Promise<void> {
 	}
 }
 
+/**
+ * The Link press: starts the link flow and returns at once. The flow waits
+ * for the approval for minutes, and a press that awaits it runs past the 10 s
+ * the engine gives a hook (HookBudget), whose `$.clock.sleep` counts against
+ * it; work left running after a hook returns goes on, as the sync loop does.
+ * The code, the end and a failure reach the band and the pane through
+ * `chat.link`, the read after it and `chat.problem`, each with a redraw. A
+ * press while a flow runs starts no second one.
+ */
+const linkPress = ($: $, chat: Chat, serverUrl: string) => () => {
+	if (chat.isLinking) return;
+	chat.isLinking = true;
+	chat.problem = undefined;
+	void link($, chat, serverUrl)
+		.then(() => refresh($, chat))
+		.catch((error) => failed($, chat, error))
+		.finally(() => {
+			chat.isLinking = false;
+		});
+};
+
 /** Revokes this machine's token on the server and forgets it here. */
 export async function unlink($: $, chat: Chat): Promise<void> {
 	const current = (await chat.client?.me())?.devices.find(
@@ -415,7 +436,7 @@ export async function band(
 		return say(
 			"this machine is not linked",
 			"Link",
-			press($, chat, () => link($, chat, serverUrl)),
+			linkPress($, chat, serverUrl),
 		);
 	const draft = chat.drafts[0];
 	const work = undrafted(chat).find(
@@ -502,7 +523,7 @@ export async function pane(
 					key: "link",
 					label: "Link this machine",
 					variant: "primary",
-					onPress: press($, chat, () => link($, chat, serverUrl)),
+					onPress: linkPress($, chat, serverUrl),
 				}),
 			),
 		);

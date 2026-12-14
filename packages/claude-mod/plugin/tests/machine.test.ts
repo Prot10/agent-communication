@@ -70,11 +70,11 @@ async function linkedName(
 	await $.session.start(START);
 	await server.clock.settle();
 	const pane = await $.ui.mount(PANE);
-	const linking = pane.press({ key: "link" });
+	await pane.press({ key: "link" });
 	await server.clock.settle();
 	const name = server.sent("POST", "/v1/device/start")[0]?.body;
 	await server.clock.advance(5000);
-	await linking;
+	await server.clock.settle();
 	return name;
 }
 

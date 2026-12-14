@@ -863,7 +863,9 @@ test(
 		expect(await shows(pane, "Not linked yet")).toBe(true);
 		expect(await tabs(pane)).toEqual([]);
 
-		const linking = pane.press({ key: "link" });
+		// The press returns before the approval: the clock has not moved.
+		await pane.press({ key: "link" });
+		expect(server.sent("POST", "/v1/device/token")).toEqual([]);
 		await server.clock.settle();
 		expect(server.sent("POST", "/v1/device/start")[0]?.body).toEqual({
 			device_name: "alices-mac",
@@ -898,7 +900,7 @@ test(
 		expect(server.sent("GET", "/v1/directory")).toEqual([]);
 		isApproved = true;
 		await server.clock.advance(5000);
-		await linking;
+		await server.clock.settle();
 		expect(server.sent("GET", "/v1/directory")[0]?.token).toBe("agl_new");
 		expect(await shows(pane, "Nothing waits on you.")).toBe(true);
 
@@ -908,6 +910,101 @@ test(
 			server.sent("DELETE", "/v1/devices/").map((call) => call.path),
 		).toEqual([`/v1/devices/${DEVICE.id}`]);
 		expect(await pane.find({ key: "link" })).toBeDefined();
+	},
+);
+
+test(
+	"a second Link press while a flow runs starts none, and a failure of the flow reaches the pane",
+	OPTIONS,
+	async ($, on) => {
+		const server = world(on, {});
+		session(on);
+		// The machine's name is read before the server is asked: held, it keeps the code from showing.
+		let named = () => {};
+		const naming = new Promise<void>((resolve) => {
+			named = resolve;
+		});
+		on("process.run", async () => {
+			await naming;
+			return {
+				value: {
+					exitCode: 0,
+					stdout: "alices-mac\n",
+					stderr: "",
+					isStdoutTruncated: false,
+					isStderrTruncated: false,
+				},
+			};
+		});
+		let poll: "pending" | "down" | "denied" = "pending";
+		server.answer = ({ path }) => {
+			if (path === "/v1/device/start")
+				return {
+					status: 200,
+					body: {
+						device_code: "dc",
+						user_code: "BCDF-GHJK",
+						verification_uri: `${SERVER}/link`,
+						expires_in: 600,
+						interval: 5,
+					},
+				};
+			if (path === "/v1/device/token")
+				return poll === "down"
+					? DOWN
+					: {
+							status: 400,
+							body:
+								poll === "denied"
+									? { error: "access_denied", message: "The code was refused." }
+									: {
+											error: "authorization_pending",
+											message: "Not approved yet.",
+										},
+						};
+			return undefined;
+		};
+		await $.session.start(START);
+		await server.clock.settle();
+		const band = await $.ui.mount(BAND);
+		const pane = await $.ui.mount(PANE);
+
+		// Pressed twice before the code shows, from the band then the pane.
+		await band.press({ key: "open" });
+		await pane.press({ key: "link" });
+		named();
+		await server.clock.settle();
+		expect(server.sent("POST", "/v1/device/start")).toHaveLength(1);
+		expect((await pane.find({ type: "Progress" }))?.props.label).toBe(
+			"Waiting for your approval",
+		);
+
+		// The server stops mid-flow: its sentence replaces the code.
+		poll = "down";
+		await server.clock.advance(5000);
+		await server.clock.settle();
+		expect(await shows(pane, "Not linked yet")).toBe(true);
+		expect((await said(pane, DOWN.body.message))?.props.color).toBe("error");
+		expect(await shows(band, /^AgentLane · this machine is not linked$/)).toBe(
+			true,
+		);
+
+		// A new press takes the old sentence away and starts a new flow.
+		poll = "pending";
+		await pane.press({ key: "link" });
+		await server.clock.settle();
+		expect(server.sent("POST", "/v1/device/start")).toHaveLength(2);
+		expect(await shows(pane, DOWN.body.message)).toBe(false);
+
+		// A refused code ends that one with the server's sentence.
+		poll = "denied";
+		await server.clock.advance(5000);
+		await server.clock.settle();
+		expect((await said(pane, "The code was refused."))?.props.color).toBe(
+			"error",
+		);
+		expect(await pane.find({ key: "link" })).toBeDefined();
+		expect(server.sent("GET", "/v1/directory")).toEqual([]);
 	},
 );
 
