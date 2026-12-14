@@ -301,13 +301,13 @@ test(
 		expect(await shows(pane, "From Luca (#21)")).toBe(true);
 		expect(await shows(pane, "yours until 10:30 UTC")).toBe(true);
 
-		// The topics: this chat's first, and six topics in six colours.
+		// The topics under their spaces, this chat's first in each, and six topics in six colours.
 		await pane.press({ key: "tab-topics" });
 		const topics = await pills(pane);
 		expect(topics.map(([topic]) => topic)).toEqual([
 			"Payments/refunds",
-			"Platform/infra",
 			"Payments/releases",
+			"Platform/infra",
 			"Platform/on-call",
 			"Design/icons",
 			"Design/brand",
@@ -318,12 +318,15 @@ test(
 				.filter((text) => text.props.backgroundColor === undefined)
 				.map((text) => text.text),
 		).toEqual([
-			"This chat answers",
+			"Your role: owner",
 			"This chat answers",
 			"Another chat answers",
 			"Automatic",
+			"Your role: owner",
+			"This chat answers",
 			"No chat answers",
 			"Off",
+			"Your role: owner",
 			"No chat answers",
 			"Not a member",
 		]);
@@ -689,7 +692,7 @@ test(
 			1,
 		);
 		expect(await shows(pane, "No chat answers")).toBe(true);
-		expect(await shows(pane, "With Bob.")).toBe(true);
+		expect(await shows(pane, "Members: Alice (you) and Bob.")).toBe(true);
 		expect(await shows(pane, exposed)).toBe(false);
 
 		// Binding from the pane asks with the sentence the pane then shows.
@@ -709,7 +712,7 @@ test(
 		expect(
 			await shows(
 				pane,
-				"No topic yet. Ask your agent to create a space and a topic.",
+				"You are in no space yet. Ask your agent to create a space and a topic.",
 			),
 		).toBe(true);
 		await pane.press({ key: "tab-waiting" });

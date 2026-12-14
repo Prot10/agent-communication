@@ -533,7 +533,6 @@ export async function pane(
 				id: "topics",
 				name: "Topics",
 				cards: topics,
-				empty: "No topic yet. Ask your agent to create a space and a topic.",
 			},
 			{
 				id: "tasks",
