@@ -433,3 +433,40 @@ test(
 		expect(await tabs(pane)).toContain("Topics");
 	},
 );
+
+test(
+	"an open history reads the newest page again when a sync changes the directory",
+	OPTIONS,
+	async ($, on) => {
+		const server = world(on);
+		session(on);
+		const asked = said(1, {
+			sender: ALICE,
+			addressee: CAROL,
+			text: "When is the demo?",
+		});
+		const messages = [asked];
+		server.directory = directory({ awaited: [asked] });
+		topicServer(server, messages);
+		await $.session.start(START);
+		await server.clock.settle();
+		const pane = await $.ui.mount(PANE);
+		await pane.press({ key: "tab-topics" });
+		await pane.press({ key: `history-${TOPIC.id}` });
+		await server.clock.settle();
+		expect(await weighted(pane, "bold")).toEqual(["You wait on"]);
+
+		// Carol answers: the server says to read the directory again.
+		messages.push(
+			reply(asked, 2, "final_answer", {
+				by: "person",
+				text: "Thursday at 15:00.",
+			}),
+		);
+		server.directory = directory();
+		server.sync({ cursor: 2, turn: [], context: [], refresh: true });
+		await server.clock.settle();
+		expect(await weighted(pane, "bold")).toEqual(["Settled, newest first"]);
+		expect(await shows(pane, "Thursday at 15:00.")).toBe(true);
+	},
+);

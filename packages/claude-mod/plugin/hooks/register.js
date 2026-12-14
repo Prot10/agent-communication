@@ -677,6 +677,7 @@ async function load($, chat, topicId, before) {
 		tasks: kept?.tasks ?? [],
 		decisions: kept?.decisions ?? [],
 		...kept && "older" in kept ? { older: kept.older } : {},
+		...kept?.isPaged ? { isPaged: true } : {},
 		directory,
 		isLoading: true
 	};
@@ -694,7 +695,8 @@ async function load($, chat, topicId, before) {
 		now.messages = await whole(client, topicId, [...now.messages, ...page.messages], directory.me.id);
 		now.tasks = tasks.tasks;
 		now.decisions = decisions.decisions;
-		if (before !== void 0 || !kept) now.older = olderPage(page.messages, 30);
+		if (before !== void 0 || !now.isPaged) now.older = olderPage(page.messages, 30);
+		now.isPaged = true;
 		now.problem = void 0;
 	} catch (error) {
 		now.problem = error instanceof Error ? error.message : String(error);
@@ -705,11 +707,28 @@ async function load($, chat, topicId, before) {
 }
 /** Opens a topic's history in the pane, by state. */
 async function openHistory($, chat, topicId) {
-	loaded.delete(chat);
+	loaded.set(chat, {
+		topicId,
+		messages: [],
+		tasks: [],
+		decisions: [],
+		directory: chat.directory,
+		isLoading: true
+	});
 	await $.state.set(HISTORY, {
 		topic: topicId,
 		view: "state"
 	});
+	await load($, chat, topicId);
+}
+/**
+* Reads from a timer what a drawing found missing. Claude Code cuts the
+* calls a drawing started once a newer drawing replaces it ("ui.render:
+* superseded"), and the pane is drawn again many times a second.
+*/
+function readLater($, chat, data) {
+	data.isLoading = true;
+	setTimeout(() => void load($, chat, data.topicId), 0);
 }
 /** Back to the Topics tab. */
 async function closeHistory($, chat) {
@@ -758,15 +777,17 @@ async function historyView($, chat, directory, kit) {
 	const tag = tagOf(topic);
 	let data = loaded.get(chat);
 	if (!data || data.topicId !== topic.id) {
-		load($, chat, topic.id);
 		data = {
 			topicId: topic.id,
 			messages: [],
 			tasks: [],
 			decisions: [],
-			isLoading: true
+			directory,
+			isLoading: false
 		};
-	} else if (data.directory !== directory && !data.isLoading) load($, chat, topic.id);
+		loaded.set(chat, data);
+		readLater($, chat, data);
+	} else if (data.directory !== directory && !data.isLoading) readLater($, chat, data);
 	const view = topicView({
 		directory,
 		topicId: topic.id,

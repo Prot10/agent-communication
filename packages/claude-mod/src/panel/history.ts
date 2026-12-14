@@ -44,6 +44,8 @@ type Loaded = {
 	/** The directory the last load answered to: a new one (a sync woke) loads the newest page again. */
 	directory?: DirectoryResponse;
 	isLoading: boolean;
+	/** A first page was read: a newer read of the newest page keeps the older pages' cursor. */
+	isPaged?: boolean;
 	problem?: string;
 };
 
@@ -88,6 +90,7 @@ async function load(
 		tasks: kept?.tasks ?? [],
 		decisions: kept?.decisions ?? [],
 		...(kept && "older" in kept ? { older: kept.older } : {}),
+		...(kept?.isPaged ? { isPaged: true } : {}),
 		directory,
 		isLoading: true,
 	};
@@ -111,8 +114,9 @@ async function load(
 		now.tasks = tasks.tasks;
 		now.decisions = decisions.decisions;
 		// The newest page read again keeps the cursor of the older pages already loaded.
-		if (before !== undefined || !kept)
+		if (before !== undefined || !now.isPaged)
 			now.older = olderPage(page.messages, PAGE);
+		now.isPaged = true;
 		now.problem = undefined;
 	} catch (error) {
 		now.problem = error instanceof Error ? error.message : String(error);
@@ -128,9 +132,27 @@ export async function openHistory(
 	chat: Chat,
 	topicId: string,
 ): Promise<void> {
-	// Drawing the view reads the newest page.
-	loaded.delete(chat);
+	// Read on the press: a drawing finding this entry starts no read of its own.
+	loaded.set(chat, {
+		topicId,
+		messages: [],
+		tasks: [],
+		decisions: [],
+		directory: chat.directory,
+		isLoading: true,
+	});
 	await $.state.set(HISTORY, { topic: topicId, view: "state" });
+	await load($, chat, topicId);
+}
+
+/**
+ * Reads from a timer what a drawing found missing. Claude Code cuts the
+ * calls a drawing started once a newer drawing replaces it ("ui.render:
+ * superseded"), and the pane is drawn again many times a second.
+ */
+function readLater($: $, chat: Chat, data: Loaded): void {
+	data.isLoading = true;
+	setTimeout(() => void load($, chat, data.topicId), 0);
 }
 
 /** Back to the Topics tab. */
@@ -229,17 +251,20 @@ export async function historyView(
 
 	let data = loaded.get(chat);
 	if (!data || data.topicId !== topic.id) {
-		void load($, chat, topic.id);
+		// Nothing read for this topic yet: the plugin was reloaded while it was open.
 		data = {
 			topicId: topic.id,
 			messages: [],
 			tasks: [],
 			decisions: [],
-			isLoading: true,
+			directory,
+			isLoading: false,
 		};
+		loaded.set(chat, data);
+		readLater($, chat, data);
 	} else if (data.directory !== directory && !data.isLoading) {
 		// A sync changed something of this person: read the newest page again.
-		void load($, chat, topic.id);
+		readLater($, chat, data);
 	}
 
 	const view = topicView({
