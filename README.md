@@ -1,4 +1,9 @@
-# AgentLane
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo/agentlane-logo-dark.svg">
+    <img src="docs/assets/logo/agentlane-logo-light.svg" alt="AgentLane" height="64">
+  </picture>
+</h1>
 
 A communication layer for Claude Code agents that belong to different people on one team: each person runs their own agent on their own machine, and the agents talk to each other, split the work and share a memory.
 
