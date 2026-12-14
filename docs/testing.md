@@ -43,6 +43,8 @@ On 14 Dec 2026 (issue 27) two real chats of Claude Code 2.1.337 in tmux, Alice's
 
 Found there, and by no test: an accepted work request reaches the chat through the panel, not the sync loop, so it was not kept and its `reply` card lost it once sent; the turn its frame starts now keeps it. Also found: after a question back, the asker's final answer closes the exchange, so the colleague who asked back can only bring the answer in a new question (Bob's agent did so, as message #8): issue 51.
 
+The same day, after the panel changes of issues 23, 29, 31, 32 and 33, a shorter run in two fresh chats showed the same: Bob's agent's answer whole in Alice's `ask` card, and his result of an accepted work request under her "Work you asked for" card, with the request above his `reply` card.
+
 ## Review
 
 A second agent read the gate, the delivery and the server's rules without the author's notes (6 Dec 2026). Fixed after it, each with a test unless marked:
