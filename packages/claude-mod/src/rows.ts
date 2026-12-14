@@ -39,13 +39,15 @@ const sentBy = (message: Message, me?: string): string =>
  * first, each with what it is, who sent it, its number, and its words whole,
  * as they were sent. `me` is the person's id, so their own replies say so.
  * The `ask` card of the transcript; the panel's history of a topic can draw
- * an exchange with it too.
+ * an exchange with it too. `stamp`, when given, follows each reply's number
+ * (the history says when each was sent; the transcript has its own times).
  */
 export function exchangeCard(
 	kit: Kit,
 	opening: Opening,
 	replies: readonly Message[],
 	me?: string,
+	stamp?: (message: Message) => string,
 ) {
 	return kit.said({
 		...opening,
@@ -54,7 +56,9 @@ export function exchangeCard(
 				flexDirection: "column",
 				marginTop: 1,
 				children: [
-					kit.dim(`${KIND[one.kind]} from ${sentBy(one, me)} (#${one.seq})`),
+					kit.dim(
+						`${KIND[one.kind]} from ${sentBy(one, me)} (#${one.seq})${stamp ? ` · ${stamp(one)}` : ""}`,
+					),
 					kit.Text({ children: [one.text] }),
 				],
 			}),

@@ -274,19 +274,11 @@ test(
 		const lines = await dims(pane);
 		expect(lines).toContain("Your agent to Bob (#4) · 14 Dec 10:04 UTC");
 		expect(lines).toContain("To Bob, who asked (#10): Is the invoice sent?");
-		expect(lines).toContain(
-			"Question back · Bob to you (#5) · 14 Dec 10:05 UTC",
-		);
-		expect(lines).toContain(
-			"Question back · You to Bob (#6) · 14 Dec 10:06 UTC",
-		);
-		expect(lines).toContain(
-			"Answer · Bob's agent to you (#7) · 14 Dec 10:07 UTC",
-		);
+		expect(lines).toContain("Question back from Bob (#5) · 14 Dec 10:05 UTC");
+		expect(lines).toContain("Question back from you (#6) · 14 Dec 10:06 UTC");
+		expect(lines).toContain("Answer from Bob's agent (#7) · 14 Dec 10:07 UTC");
 		// The answer Alice's agent sent by itself is in the history, said as hers.
-		expect(lines).toContain(
-			"Answer · Your agent to Bob (#2) · 14 Dec 10:02 UTC",
-		);
+		expect(lines).toContain("Answer from your agent (#2) · 14 Dec 10:02 UTC");
 		expect(lines).toContain("Why: Fair to both sides.");
 		expect(lines).toContain("Set aside: Full refunds.");
 		expect(lines).toContain("Carol · 14 Dec 10:50 UTC");
