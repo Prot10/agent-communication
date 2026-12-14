@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import { hash } from "../src/auth.ts";
 import { createMailer } from "../src/mail.ts";
 import { ADMIN, type Fixture, MAILPIT_URL, start } from "./helpers.ts";
 
@@ -26,7 +27,7 @@ test("a machine is linked by typing its code and the mailed one", async () => {
 	);
 	assert.deepEqual(
 		[verification_uri, interval, expires_in],
-		["http://agentcomm.test/link", 5, 1800],
+		["http://agentlane.test/link", 5, 1800],
 	);
 
 	const pending = await anyone()("POST", "/v1/device/token", { device_code });
@@ -61,7 +62,7 @@ test("a machine is linked by typing its code and the mailed one", async () => {
 		device_code,
 	});
 	assert.equal(status, 200);
-	assert.match(body.token, /^agc_[\w-]{43}$/);
+	assert.match(body.token, /^agl_[\w-]{43}$/);
 
 	// The token is given once, and the database holds only its hash.
 	assert.equal(
@@ -210,7 +211,7 @@ test("calls without a token are limited per address", async () => {
 
 test("a call needs a valid token; revoking a machine ends its token", async () => {
 	assert.equal((await anyone()("GET", "/v1/me")).status, 401);
-	assert.equal((await server.as("agc_nothing")("GET", "/v1/me")).status, 401);
+	assert.equal((await server.as("agl_nothing")("GET", "/v1/me")).status, 401);
 	await server.sql`delete from device_grants`;
 	const alice = await server.signIn(ADMIN);
 	const other = await server.signIn(ADMIN);
@@ -240,5 +241,20 @@ test("the sign-in code reaches a real SMTP server", async () => {
 	).json();
 	assert.equal(found.messages.length, 1);
 	assert.equal(found.messages[0].Subject, "123456 is your code");
-	assert.equal(found.messages[0].From.Address, "agentcomm@example.test");
+	assert.equal(found.messages[0].From.Address, "agentlane@example.test");
+});
+
+test("a token issued as agc_, before the rename, still works", async () => {
+	await server.sql`delete from device_grants`;
+	const alice = await server.signIn(ADMIN);
+	const old = `agc_${"x".repeat(43)}`;
+	await server.sql`
+		insert into devices (user_id, name, token_hash)
+		values (${alice.id}, 'old laptop', ${hash(old)})`;
+	const me = await server.as(old)("GET", "/v1/me");
+	assert.equal(me.status, 200);
+	assert.equal(
+		me.body.devices.find((d: { is_current: boolean }) => d.is_current)?.name,
+		"old laptop",
+	);
 });
