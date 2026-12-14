@@ -504,7 +504,14 @@ export async function pane(
 	const awaited = waitingCards(directory, kit);
 	const tasks = taskCards(chat, directory, kit);
 	const topics = await topicCards($, chat, client, directory, kit);
-	const account = accountCards($, chat, client, directory, serverUrl, kit);
+	const account = await accountCards(
+		$,
+		chat,
+		client,
+		directory,
+		serverUrl,
+		kit,
+	);
 	return page(
 		...notice,
 		...(await strip($, kit, [
