@@ -28,6 +28,12 @@ const KIND: Record<Message["kind"], string> = {
 const head = (message: Message, what: string): string =>
 	`${tag(message.seq)} · ${what} · topic "${message.topic.name}"\n\n${message.text}\n\n`;
 
+/** The message a turn's text frames, of any kind; undefined for a turn no frame started. */
+export function framedSeq(turnText: string): number | undefined {
+	const seq = /Agent Communication message #(\d+) · /.exec(turnText)?.[1];
+	return seq === undefined ? undefined : Number(seq);
+}
+
 /**
  * The message a turn answers, when its text is a question frame. A client
  * makes that turn read-only; a frame of any other kind gives undefined.

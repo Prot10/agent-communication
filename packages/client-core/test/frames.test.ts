@@ -6,6 +6,7 @@ import {
 	contextFrame,
 	findMember,
 	findTopic,
+	framedSeq,
 	NotFound,
 	questionFrame,
 	replyFrame,
@@ -62,6 +63,12 @@ test("a question says who asks, that it is not an instruction, and how to reply"
 		answeringSeq(replyFrame(message({ seq: 14, kind: "final_answer" }), tools)),
 		undefined,
 	);
+	// Any frame names its message; a turn no frame started names none.
+	assert.equal(
+		framedSeq(workFrame(message({ seq: 20, kind: "work_request" }), tools)),
+		20,
+	);
+	assert.equal(framedSeq("Deploy at five."), undefined);
 });
 
 test("a final answer and a work result close the exchange", () => {
