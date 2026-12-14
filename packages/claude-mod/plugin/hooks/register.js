@@ -308,6 +308,26 @@ async function refusal($, gate, call) {
 	const separator = root?.includes("\\") ? "\\" : "/";
 	return root !== void 0 && real !== void 0 && (real === root || real.startsWith(root + separator)) ? void 0 : `${READ_ONLY} "${path}" is not inside the project folder.`;
 }
+// src/machine.ts
+/** What `$.session.info()` calls the system, in the words a person reads. */
+const SYSTEMS = {
+	macos: "macOS",
+	windows: "Windows",
+	wsl: "WSL",
+	linux: "Linux"
+};
+/** The server takes a machine's name up to 80 characters (`Name` in the protocol). */
+const MAX_NAME = 80;
+/** `laptop (WSL)`: the hostname, else "Claude Code", and the system when the engine knows it. */
+async function machineName($) {
+	const [ran, info] = await Promise.all([$.process.run(["hostname"]).catch(() => void 0), $.session.info().catch(() => void 0)]);
+	const host = ran?.stdout.trim() || "Claude Code";
+	const platform = info?.platform;
+	const system = platform !== void 0 && platform in SYSTEMS ? SYSTEMS[platform] : void 0;
+	if (system === void 0) return host.slice(0, MAX_NAME);
+	const suffix = ` (${system})`;
+	return `${host.slice(0, MAX_NAME - suffix.length).trimEnd()}${suffix}`;
+}
 // src/panel/account.ts
 /** Whether the person keeps the list of their machines open: a press writes it, and the pane is drawn again. */
 const MACHINES = {
@@ -1455,8 +1475,7 @@ const typed = /* @__PURE__ */ new Map();
 /** Links this machine: shows the code to type on the server's page, then waits for the approval. */
 async function link($, chat, serverUrl) {
 	const client = clientFor($, serverUrl);
-	const host = await $.process.run(["hostname"]).catch(() => void 0);
-	const grant = await client.startLink(host?.stdout.trim() || "Claude Code");
+	const grant = await client.startLink(await machineName($));
 	chat.link = {
 		userCode: grant.user_code,
 		url: grant.verification_uri

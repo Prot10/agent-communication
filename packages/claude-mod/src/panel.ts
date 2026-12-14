@@ -20,6 +20,7 @@ import {
 	TITLE,
 	TOOLS,
 } from "./chat.ts";
+import { machineName } from "./machine.ts";
 import { accountCards } from "./panel/account.ts";
 import { inboxCards } from "./panel/inbox.ts";
 import { strip, TAB, type Tab } from "./panel/layout.ts";
@@ -78,8 +79,7 @@ export const typed = new Map<number, string>();
 /** Links this machine: shows the code to type on the server's page, then waits for the approval. */
 async function link($: $, chat: Chat, serverUrl: string): Promise<void> {
 	const client = clientFor($, serverUrl);
-	const host = await $.process.run(["hostname"]).catch(() => undefined);
-	const grant = await client.startLink(host?.stdout.trim() || "Claude Code");
+	const grant = await client.startLink(await machineName($));
 	chat.link = { userCode: grant.user_code, url: grant.verification_uri };
 	redraw($);
 	try {
