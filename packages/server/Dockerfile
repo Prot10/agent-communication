@@ -3,8 +3,9 @@
 #   docker build -f packages/server/Dockerfile -t agentlane-server .
 # Node runs the TypeScript sources directly, so there is no build step.
 
-# Both bases are pinned by the digest of their multi-platform index, read on 6 Dec 2026.
-FROM node:26.14.0-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS dependencies
+# Both bases are pinned by the digest of their multi-platform index, read on 14 Dec 2026
+# with `docker buildx imagetools inspect`; both carry Node 26.15.0 on amd64 and arm64.
+FROM node:26.15.0-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS dependencies
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/protocol/package.json packages/protocol/
@@ -14,7 +15,7 @@ COPY packages/claude-mod/package.json packages/claude-mod/
 RUN npm ci --omit=dev --workspace @agentlane/server
 
 # No shell and no package manager; runs as uid 65532.
-FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:856db4bb580bcae43603aeba041fb63ed778add6d65a48a09dcdf6005a271b2c
+FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:98f3e55809fbef854a14bbcfc7a83e70906ff818643b60ff1c997a1c9ff49ac9
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=dependencies /app/node_modules node_modules

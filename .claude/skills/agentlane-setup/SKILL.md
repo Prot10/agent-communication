@@ -9,7 +9,7 @@ Full reference: `docs/development.md`. Decisions and their reasons: `docs/decisi
 
 ## Steps
 
-1. Node 26.14.0 (`.nvmrc`). Do not change the person's default Node: `nvm install` then `nvm use` in this shell, or unpack Node into `.tools/node` (git-ignored) and put `.tools/node/bin` first in `PATH` for your commands.
+1. Node 26.15.0 (`.nvmrc`). Do not change the person's default Node: `nvm install` then `nvm use` in this shell, or unpack Node into `.tools/node` (git-ignored) and put `.tools/node/bin` first in `PATH` for your commands.
 2. `npm ci`. It also installs Claude Code 2.1.337, the version the mod is tested on; `node_modules/.bin/claude` is that one, whatever `claude` the person runs.
 3. `scripts/fetch-mod-types.sh`: the declarations `tsc` needs for `packages/claude-mod`. They are Anthropic's and are not committed.
 4. `docker compose -f compose.dev.yaml up -d --wait` (add `--profile pg18` for PostgreSQL 18). PostgreSQL 19 on 127.0.0.1:54319, 18 on 54318, Mailpit on 1025 (SMTP) and 8025 (web).
