@@ -133,6 +133,7 @@ async function start(
 		isCurrent: async () =>
 			chat.loop === loop && (await $.session.id()) === chat.session,
 		sleep: (ms) => $.clock.sleep(ms),
+		now: () => $.clock.now(),
 		report: (error) => {
 			hasFailed = true;
 			failed($, chat, error);
