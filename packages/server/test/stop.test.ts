@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { Agent, request } from "node:http";
 import { connect } from "node:net";
-import { after, before, test } from "node:test";
+import { after, before, type TestContext, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { serve } from "@hono/node-server";
 import { stop } from "../src/stop.ts";
@@ -17,10 +17,25 @@ before(async () => {
 });
 after(() => server.stop());
 
-/** A listener on a free port for the app of the fixture. */
-async function listen() {
-	const listener = serve({ fetch: server.app.fetch, port: 0 });
+/**
+ * A listener for the app of the fixture on a free port of 127.0.0.1 (on
+ * `::`, another program's 127.0.0.1 socket can hold the same port), closed
+ * when the test ends, also when it fails.
+ */
+async function listen(context: TestContext) {
+	const listener = serve({
+		fetch: server.app.fetch,
+		port: 0,
+		hostname: "127.0.0.1",
+	});
 	await new Promise((resolve) => listener.once("listening", resolve));
+	context.after(() => {
+		if (listener.listening && "closeAllConnections" in listener) {
+			listener.closeAllConnections();
+			listener.close();
+		}
+		server.hub.closed = false;
+	});
 	return { listener, port: (listener.address() as { port: number }).port };
 }
 
@@ -60,8 +75,8 @@ const sync = (agent: Agent, port: number, since?: number) =>
 		call.end(body);
 	});
 
-test("a chat that calls again at once does not hold a stopping server: the held call answers and closes its connection", async () => {
-	const { listener, port } = await listen();
+test("a chat that calls again at once does not hold a stopping server: the held call answers and closes its connection", async (context) => {
+	const { listener, port } = await listen(context);
 	const head = JSON.parse((await sync(new Agent(), port)).body)
 		.cursor as number;
 	// One keep-alive connection and no wait between calls: the mod before issue 47.
@@ -102,11 +117,10 @@ test("a chat that calls again at once does not hold a stopping server: the held 
 	assert.equal(late.status, 503);
 	assert.equal(late.headers.get("connection"), "close");
 	assert.equal((await late.json()).error, "stopping");
-	server.hub.closed = false;
 });
 
-test("a call still running after the grace has its connection cut", async () => {
-	const { listener, port } = await listen();
+test("a call still running after the grace has its connection cut", async (context) => {
+	const { listener, port } = await listen(context);
 	// The body never comes whole: the call runs until its connection is cut.
 	const socket = connect(port, "127.0.0.1");
 	await new Promise((resolve) => socket.once("connect", resolve));
@@ -130,5 +144,4 @@ test("a call still running after the grace has its connection cut", async () => 
 	const took = Date.now() - started;
 	await cut;
 	assert.ok(took >= 250 && took < 2000, `stopped in ${took} ms`);
-	server.hub.closed = false;
 });

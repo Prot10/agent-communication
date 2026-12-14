@@ -353,7 +353,12 @@ test("when the listening connection is lost, a held call still gets what arrived
 test("a call whose client went away is dropped; stopping the server answers the rest", async () => {
 	const c = chats();
 	await settle(c);
-	const listener = serve({ fetch: server.app.fetch, port: 0 });
+	// On 127.0.0.1: on `::`, another program's 127.0.0.1 socket can hold the same port.
+	const listener = serve({
+		fetch: server.app.fetch,
+		port: 0,
+		hostname: "127.0.0.1",
+	});
 	await new Promise((resolve) => listener.once("listening", resolve));
 	const { port } = listener.address() as { port: number };
 	const request = (signal?: AbortSignal) =>
