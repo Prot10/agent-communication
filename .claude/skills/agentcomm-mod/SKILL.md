@@ -83,6 +83,23 @@ A card opens with its topic's pill (`Space/topic` on the topic's colour), then w
 
 The pane must be right on `terminal` and on `desktop`: use only the elements both tables have and branch on `e.surface` only where a surface paints differently, as `pill`, `frame` and `tabs` do.
 
+### Layout and state the mod API offers (declarations of 2.1.337, read 14 Dec 2026, issue 30)
+
+Lines in `.tools/claude-code-types/claude-code.d.ts`. "Seen" means tried in a terminal; the rest is read only.
+
+| Need | What there is | Where |
+|---|---|---|
+| Wrapping | Box `flexWrap` (1399); Text `wrap`: `wrap`, or one row cut at the end, start or middle (19711; the desktop and VS Code always cut the end); Text `maxLines`, the last row ending in an ellipsis (19718) | BoxProps, TextProps |
+| Widths | Box `width`, `minWidth` (1412, 1414), `flexGrow`, `flexShrink` (1397); no `maxWidth`. Button and Select take no size or flex prop: wrap one in a Box | 1316, 1581, 16484 |
+| A select's words | `options: { value, label }` only (16471); `label` draws `Label: option ▾`. A long option is cut | 16484 |
+| The pane's room | `Pane` props: `bodyColumns` (16141), `placement` `dock`, `inline`, `widget`, `full` (16159), `scroll.bodyRows` the rows the body may show and `scroll.offset` (16181; `SiteScroll` 18650), `isFocused` (16130) | 16117 |
+| Asking for room | `$.ui.open({ columns })`: the dock's width, at most 45% of the terminal and at least 24, a width the person set wins (10997); `rows`: the inline block's height, a third of the window when left out (10984). A request, not a grant | `PaneOpenArgs` 10913 |
+| Tabs | No element: a row of Buttons and a value in `$.state` (4906); a `get` while drawing subscribes, a `set` from a press draws again (4900); `lasts: "transcript"` keeps it with the conversation (4934); `StateFamily` gives one value per id, as an open card per message (18940) | 4895 |
+| Something that opens and closes | No disclosure element. A press that flips a value (`$.state`, or a module `Map` and `redraw`), or on graphical surfaces a Box drawn `display: "none"` with `hover: { display: "flex" }` inside a keyed Box (1325, 1334, 1457) | |
+| A fixed header, and "more below" | A Box with `overflowY: "scroll"` in a `Pane` is the part that scrolls: what is above it stays, and a row under it counts the rest. One a tree; terminal only, other surfaces scroll the whole tree (1456). Seen 14 Dec 2026: docked and inline, the strip stayed and `↑ 15 more · ↓ 8 more` showed. `$.ui.scroll` reveals a key or an end (3485) | 1444 |
+| Text that can be copied | No selectable prop. `$.ui.copy({ text, surface })` puts text on the clipboard of the surface that pressed (3515); `$.ui.selection()` reads what the person selected on screen (3529) | |
+| Keys | Button `hotkey`, one character, while the pane or band holds the focus (1631); `autoFocus` on Button, Input, Select (1687, 8370, 16510) | |
+
 ### What the terminal paints (seen, Claude Code 2.1.337, 6 Dec 2026)
 
 - The pane docks at 39 columns in a 110-column terminal and is drawn inline, full width, in a narrow one. `e.props.bodyColumns` is its inner width.
@@ -142,6 +159,10 @@ What the declarations of 2.1.337 give outside the pane, with their lines in `.to
 
 - **Terminal.** Start a stand-in server that answers `/v1/directory`, `/v1/me` and `/v1/sync` with fixed data, then in a folder already trusted (the CLI asks to trust this checkout, and only the person answers that): `AGENTCOMM_TOKEN=x node_modules/.bin/claude --plugin-dir packages/claude-mod/plugin --settings '{"pluginConfigs":{"agent-communication":{"options":{"server_url":"http://127.0.0.1:8099"}}}}'` inside `tmux new-session -d -x 110 -y 50`. `tmux send-keys '/agentcomm' Enter`, then `tmux capture-pane -p` (`-e` for the colours). Tab and Enter press. A `--plugin-dir` session reloads the module by itself when the bundle is rebuilt. Without `AGENTCOMM_TOKEN` it shows the link flow.
 - Such a session writes `plugin/tsconfig.json` and `plugin/.claude-plugin/types/` into the plugin folder: delete both afterwards.
+- 14 Dec 2026: where the plugin is also installed for the folder, a `--plugin-dir` session overrides the installed copy, but pass `--settings '{"enabledPlugins":{"agent-communication@agent-communication":false}}'` too and give `AGENTCOMM_TOKEN`: the debug log then says the installed one is `enabled=false; will NOT register`, and the person's own link is never read.
+- 14 Dec 2026: every `--plugin-dir` run, whatever its folder, keeps `$.store` in one file, `~/.claude/plugins/store/agent-communication_inline-<hash>.json` (the installed copy has its own). Test sessions on different servers share its `token`, `cursor:*` and `draft:<seq>` keys: a draft of one test database overwrites another's with the same number and vanishes from the panel (its `userId` no longer matches). Move a test database's message numbers up (`select setval('messages_seq_seq', 30000)`) and always give `AGENTCOMM_TOKEN`.
+- Binding a topic to the test chat delivers what waits in it as answering turns: the model drafts replies (read-only turns, they cost model use).
+- The pane opens with the focus; Tab's first stop is the first tab and Enter presses it. Tab ×n then Enter opens the n-th tab.
 - **Desktop app.** Computer use cannot be granted Claude's own window, so an agent cannot look at the pane there: ask the person, with the exact things to look at.
 - **The installed copy.** Installed from this checkout as a directory marketplace, the plugin is read from its folder, `packages/claude-mod/plugin` (`claude plugin list --json`: `readFromFolder`); the copy under `~/.claude/plugins/cache/` is not what runs and is not refreshed. `claude plugin update` answers "nothing to update", and `plugin marketplace update` refreshes the listing only. A new build is picked up with `/reload-plugins` in the open chat, or in a new chat: `npm run build -w @agentcomm/claude-mod` first. So a broken bundle in the working tree is what the person's chat loads next: build only what passes `npm run test:mod`.
 
