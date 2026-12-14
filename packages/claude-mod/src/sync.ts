@@ -100,9 +100,12 @@ async function start(
 	ended?: string,
 ): Promise<void> {
 	// AGENTLANE_TOKEN replaces the stored token, as GH_TOKEN does for gh: a
-	// headless run cannot link in a browser. The name is a literal for the validator.
+	// headless run cannot link in a browser. AGENTCOMM_TOKEN, its name before
+	// the project was renamed, is read when it is unset. The names are
+	// literals for the validator.
 	const token =
 		(await $.env.get("AGENTLANE_TOKEN").catch(() => undefined)) ||
+		(await $.env.get("AGENTCOMM_TOKEN").catch(() => undefined)) ||
 		(await $.store.get(TOKEN_KEY));
 	if (typeof token !== "string" || token === "") return;
 	const client = clientFor($, serverUrl, token);
