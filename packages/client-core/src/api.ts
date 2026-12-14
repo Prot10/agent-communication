@@ -25,6 +25,7 @@ import type {
 	TaskAction,
 	TasksResponse,
 	TopicMemberRequest,
+	UpdateTopicRequest,
 } from "@agentcomm/protocol";
 
 export type Transport = (
@@ -128,8 +129,14 @@ export function createClient(
 			call<InviteResponse>("POST", `/v1/spaces/${spaceId}/invitations`, {
 				email,
 			}),
+		/** Takes a person out of a space, its topics and their bindings in it. Owners only. */
+		removeSpaceMember: (spaceId: string, userId: string) =>
+			call<void>("DELETE", `/v1/spaces/${spaceId}/members/${userId}`),
 		createTopic: (spaceId: string, request: CreateTopicRequest) =>
 			call<Created>("POST", `/v1/spaces/${spaceId}/topics`, request),
+		/** Renames a topic or changes its description; a field left out stays. Owners only. */
+		updateTopic: (topicId: string, request: UpdateTopicRequest) =>
+			call<void>("PATCH", topic(topicId), request),
 		setTopicMember: (
 			topicId: string,
 			userId: string,

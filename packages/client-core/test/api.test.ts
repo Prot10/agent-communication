@@ -99,3 +99,44 @@ test("linking polls until the person approved the machine", async () => {
 	assert.equal(await client.pollLink("code"), "agc_new");
 	await assert.rejects(client.pollLink("code"), { code: "expired_token" });
 });
+
+test("an owner renames a topic and removes a person from a space", async () => {
+	const { sent, transport } = fake(
+		{ status: 204, text: "" },
+		{ status: 204, text: "" },
+		{
+			status: 409,
+			text: '{"error":"last_owner","message":"A space keeps at least one owner."}',
+		},
+	);
+	const client = createClient(transport, "http://localhost:8080", "t");
+	assert.equal(
+		await client.updateTopic("topic-1", { description: "Refunds only" }),
+		undefined,
+	);
+	assert.equal(await client.removeSpaceMember("space-1", "user-2"), undefined);
+	await assert.rejects(client.removeSpaceMember("space-1", "user-1"), {
+		status: 409,
+		code: "last_owner",
+	});
+	assert.deepEqual(
+		sent.map(({ method, url, body }) => [method, url, body]),
+		[
+			[
+				"PATCH",
+				"http://localhost:8080/v1/topics/topic-1",
+				'{"description":"Refunds only"}',
+			],
+			[
+				"DELETE",
+				"http://localhost:8080/v1/spaces/space-1/members/user-2",
+				undefined,
+			],
+			[
+				"DELETE",
+				"http://localhost:8080/v1/spaces/space-1/members/user-1",
+				undefined,
+			],
+		],
+	);
+});
