@@ -165,11 +165,24 @@ export async function start(
 			return { id: me.person.id, token, call };
 		},
 		async stop() {
+			// Held calls answer now; their last queries run before the pool
+			// ends, or they fail with CONNECTION_ENDED (issue 55).
 			hub.close();
+			await until(() => hub.waiting === 0);
 			await sql.end();
 			await database?.drop();
 		},
 	};
+}
+
+/**
+ * Waits until `condition` holds, 5 s at most: how long the server takes to
+ * see a client go away depends on the machine's load (issue 55).
+ */
+export async function until(condition: () => boolean): Promise<void> {
+	for (let i = 0; i < 250 && !condition(); i++)
+		await new Promise((resolve) => setTimeout(resolve, 20));
+	if (!condition()) throw new Error("not within 5 s");
 }
 
 export type Team = {

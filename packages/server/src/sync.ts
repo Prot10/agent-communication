@@ -93,6 +93,9 @@ export function syncRoutes(app: Hono<Env>, { sql, hub }: Server): void {
 		const watch = hub.watch(me);
 		try {
 			for (;;) {
+				// The client went away: nobody reads an answer, and the chat must
+				// not count as online for a call it left (issue 55).
+				if (gone.aborted) return c.body(null);
 				// Registered before the read, so nothing committed after it is missed.
 				const bound = await sql`
 					update bindings set last_sync_at = now()
@@ -106,7 +109,7 @@ export function syncRoutes(app: Hono<Env>, { sql, hub }: Server): void {
 						(message) => message.seq > since,
 					);
 				const left = deadline - Date.now();
-				if (isNew || watch.mine || left <= 0 || gone.aborted || hub.closed) {
+				if (isNew || watch.mine || left <= 0 || hub.closed) {
 					return c.json({
 						...found,
 						refresh: watch.mine,

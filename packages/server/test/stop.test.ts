@@ -6,7 +6,7 @@ import { after, before, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { serve } from "@hono/node-server";
 import { stop } from "../src/stop.ts";
-import { type Fixture, start, type Team, team } from "./helpers.ts";
+import { type Fixture, start, type Team, team, until } from "./helpers.ts";
 
 let server: Fixture;
 let t: Team;
@@ -59,11 +59,6 @@ const sync = (agent: Agent, port: number, since?: number) =>
 		call.on("error", reject);
 		call.end(body);
 	});
-
-async function until(condition: () => boolean): Promise<void> {
-	for (let i = 0; i < 100 && !condition(); i++) await sleep(20);
-	assert.ok(condition(), "never happened");
-}
 
 test("a chat that calls again at once does not hold a stopping server: the held call answers and closes its connection", async () => {
 	const { listener, port } = await listen();
