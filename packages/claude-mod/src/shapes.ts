@@ -4,6 +4,7 @@
 import type { DirectoryResponse } from "@agentcomm/protocol";
 import type { Color, RenderChildren, RenderInput, Space } from "claude-code";
 import type { $ } from "./chat.ts";
+import { layout } from "./panel/layout.ts";
 
 /**
  * The fills of the topics' pills, with the ink that reads on each of them on
@@ -128,7 +129,13 @@ export function shapes(
 					...(wash ? { backgroundColor: wash } : {}),
 					children,
 				});
+	const narrow = layout(
+		{ Box, Text, Button, Select },
+		isTerminal,
+		"bodyColumns" in e.props ? e.props.bodyColumns : undefined,
+	);
 	return {
+		...narrow,
 		Box,
 		Text,
 		Button,
@@ -141,37 +148,6 @@ export function shapes(
 		row,
 		pill,
 		frame,
-		/**
-		 * The pane's tabs in a bar. The others are bare, dim names; the open one
-		 * is the surface's filled button, and on the terminal, which fills none,
-		 * its name inverted.
-		 */
-		tabs: (
-			all: {
-				key: string;
-				label: string;
-				isOpen: boolean;
-				onPress: () => unknown;
-			}[],
-		) =>
-			Box({
-				flexDirection: "row",
-				flexWrap: "wrap",
-				alignItems: "center",
-				columnGap: "sm",
-				children: all.map(({ key, label, isOpen, onPress }) =>
-					!isOpen
-						? Button({ key, label, plain: true, dimColor: true, onPress })
-						: isTerminal
-							? Button({
-									key,
-									plain: true,
-									onPress,
-									children: [Text({ inverse: true, children: [label] })],
-								})
-							: Button({ key, label, onPress }),
-				),
-			}),
 		/** The first line of a pane with no tabs: its state. */
 		headline: (text: string) =>
 			Text({ size: "title", weight: "semibold", children: [text] }),
@@ -187,7 +163,7 @@ export function shapes(
 			frame(
 				tag.color,
 				[
-					row(
+					narrow.badges(
 						pill(tag.label, tag.color, true),
 						kind !== "" && Text({ weight: "semibold", children: [kind] }),
 						...states,
