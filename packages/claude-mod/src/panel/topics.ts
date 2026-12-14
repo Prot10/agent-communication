@@ -20,6 +20,7 @@ import type { RenderChildren } from "claude-code";
 import type { $, Chat } from "../chat.ts";
 import { type Kit, press } from "../panel.ts";
 import { bindChat, exposure, listed } from "../tools.ts";
+import { historyEntry } from "./history.ts";
 import {
 	editButton,
 	inviteButton,
@@ -66,7 +67,13 @@ export function topicActions(
 	_space: Space,
 	topic: Topic,
 ): RenderChildren[] {
-	return [editButton($, kit, topic)];
+	const isMember = topic.members.some(
+		(member) => member.id === kit.chat.directory?.me.id,
+	);
+	return [
+		editButton($, kit, topic),
+		isMember && historyEntry($, kit.chat, kit, topic),
+	];
 }
 
 /** The presses an extension point gave, in a row; nothing when it gave none. */
