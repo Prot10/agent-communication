@@ -48,7 +48,11 @@ function createClient(transport, baseUrl, token) {
 		directory: () => call("GET", "/v1/directory"),
 		createSpace: (request) => call("POST", "/v1/spaces", request),
 		invite: (spaceId, email) => call("POST", `/v1/spaces/${spaceId}/invitations`, { email }),
+		/** Takes a person out of a space, its topics and their bindings in it. Owners only. */
+		removeSpaceMember: (spaceId, userId) => call("DELETE", `/v1/spaces/${spaceId}/members/${userId}`),
 		createTopic: (spaceId, request) => call("POST", `/v1/spaces/${spaceId}/topics`, request),
+		/** Renames a topic or changes its description; a field left out stays. Owners only. */
+		updateTopic: (topicId, request) => call("PATCH", topic(topicId), request),
 		setTopicMember: (topicId, userId, request) => call("PUT", `${topic(topicId)}/members/${userId}`, request),
 		setMine: (topicId, request) => call("PUT", `${topic(topicId)}/me`, request),
 		bind: (topicId, request) => call("PUT", `${topic(topicId)}/binding`, request),
