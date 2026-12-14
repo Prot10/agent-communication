@@ -153,6 +153,12 @@ function contextFrame(messages) {
 const RETRY_BASE_MS = 1e3;
 const RETRY_CAP_MS = 6e4;
 const retryDelay = (failures, random = Math.random()) => Math.round(random * Math.min(RETRY_CAP_MS, RETRY_BASE_MS * 2 ** failures));
+/**
+* Nothing in the answer, and it came before the hold ended: no event ended
+* the hold, so the server is stopping or something between cut it short.
+* Calling again at once would spin (issue 47).
+*/
+const isCutShort = (response, heldMs) => response.turn.length === 0 && response.context.length === 0 && !response.refresh && heldMs < 25e3;
 function startSync(deps) {
 	const started = /* @__PURE__ */ new Set();
 	let isActive = false;
@@ -165,6 +171,7 @@ function startSync(deps) {
 			const wasActive = isActive;
 			isActive = false;
 			try {
+				const asked = await deps.now();
 				const response = await deps.client.sync({
 					session: deps.session,
 					since,
@@ -174,11 +181,13 @@ function startSync(deps) {
 				});
 				for (const seq of delivered) started.delete(seq);
 				ended = void 0;
-				failures = 0;
+				const early = since !== void 0 && isCutShort(response, await deps.now() - asked);
 				if (!await deps.isCurrent()) break;
 				await deps.receive(response);
 				since = response.cursor;
 				await deps.cursor.write(since);
+				failures = early ? failures + 1 : 0;
+				if (early) await deps.sleep(retryDelay(failures));
 			} catch (error) {
 				isActive ||= wasActive;
 				deps.report(error);
@@ -1992,6 +2001,7 @@ async function start($, chat, serverUrl, ended) {
 		},
 		isCurrent: async () => chat.loop === loop && await $.session.id() === chat.session,
 		sleep: (ms) => $.clock.sleep(ms),
+		now: () => $.clock.now(),
 		report: (error) => {
 			hasFailed = true;
 			failed($, chat, error);

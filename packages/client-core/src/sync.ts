@@ -1,7 +1,7 @@
 // The loop every client runs for one chat: a held call after another, the
 // cursor kept between them, a wait that grows while the server is away.
 import type { SyncResponse } from "@agentlane/protocol";
-import { type Client, Refused } from "./api.ts";
+import { type Client, HOLD_SECONDS, Refused } from "./api.ts";
 
 export type SyncDeps = {
 	client: Pick<Client, "sync">;
@@ -18,6 +18,8 @@ export type SyncDeps = {
 	/** False once the chat is no longer the one this loop was started for. */
 	isCurrent(): Promise<boolean>;
 	sleep(ms: number): Promise<void>;
+	/** Milliseconds on a clock that moves on, to tell a hold that ended early. */
+	now(): Promise<number>;
 	/** A failed call; the loop goes on. */
 	report(error: unknown): void;
 };
@@ -38,6 +40,17 @@ const RETRY_CAP_MS = 60_000;
 export const retryDelay = (failures: number, random = Math.random()): number =>
 	Math.round(random * Math.min(RETRY_CAP_MS, RETRY_BASE_MS * 2 ** failures));
 
+/**
+ * Nothing in the answer, and it came before the hold ended: no event ended
+ * the hold, so the server is stopping or something between cut it short.
+ * Calling again at once would spin (issue 47).
+ */
+const isCutShort = (response: SyncResponse, heldMs: number): boolean =>
+	response.turn.length === 0 &&
+	response.context.length === 0 &&
+	!response.refresh &&
+	heldMs < HOLD_SECONDS * 1000;
+
 export function startSync(deps: SyncDeps): SyncLoop {
 	const started = new Set<number>();
 	let isActive = false;
@@ -51,6 +64,7 @@ export function startSync(deps: SyncDeps): SyncLoop {
 			const wasActive = isActive;
 			isActive = false;
 			try {
+				const asked = await deps.now();
 				const response = await deps.client.sync({
 					session: deps.session,
 					since,
@@ -60,11 +74,17 @@ export function startSync(deps: SyncDeps): SyncLoop {
 				});
 				for (const seq of delivered) started.delete(seq);
 				ended = undefined;
-				failures = 0;
+				// The first call answers at once by design: it has no cursor.
+				const early =
+					since !== undefined &&
+					isCutShort(response, (await deps.now()) - asked);
 				if (!(await deps.isCurrent())) break;
 				await deps.receive(response);
 				since = response.cursor;
 				await deps.cursor.write(since);
+				// An early empty answer waits as a failure does, and grows the wait.
+				failures = early ? failures + 1 : 0;
+				if (early) await deps.sleep(retryDelay(failures));
 			} catch (error) {
 				isActive ||= wasActive;
 				deps.report(error);

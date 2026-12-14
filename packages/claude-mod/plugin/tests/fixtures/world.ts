@@ -160,6 +160,9 @@ export type World = {
 	sent(method: string, path: string): Call[];
 };
 
+/** The hold of a sync call, `HOLD_SECONDS` of the client. */
+const HOLD_MS = 25_000;
+
 /** Registers the world. `store` is what `$.store` holds at the start: a token unless the test says otherwise; `env`, the variables `$.env` reads. */
 export function world(
 	on: On,
@@ -240,6 +243,11 @@ export function world(
 			const next =
 				here.syncs.shift() ??
 				(await new Promise<SyncResponse>((resolve) => (held = resolve)));
+			// The server answers with nothing only when the hold ran out: the
+			// mod waits after an empty answer that came earlier.
+			const isEmpty =
+				next.turn.length + next.context.length === 0 && !next.refresh;
+			if (isEmpty) void here.clock.set(here.clock.now() + HOLD_MS);
 			return json(200, next);
 		}
 		if (path.endsWith("/messages") && method === "POST")
