@@ -20,7 +20,8 @@ curl http://127.0.0.1:8080/healthz        # {"status":"ok"}
 | Setting in `.env` | Meaning |
 |---|---|
 | `PUBLIC_URL` | The address people and their Claude Code reach, as the proxy serves it |
-| `SMTP_URL`, `MAIL_FROM` | The mail server that sends the sign-in codes, and the sender |
+| `SMTP_URL`, `MAIL_FROM` | The mail server that sends the sign-in codes and the invitations, and the sender |
+| `JOINING_STEPS_FILE` | A text file whose steps replace the default ones in the invitation email ([below](#your-own-joining-steps)) |
 | `ADMIN_EMAILS` | Addresses that sign in without an invitation ([decisions](decisions.md), 15) |
 | `TRUST_PROXY` | `true` only behind your own proxy: limits per client then use `X-Forwarded-For` |
 | `BIND` | Where the server listens on the host; `127.0.0.1:8080` when unset |
@@ -69,6 +70,22 @@ Tried on 14 Dec 2026 with Docker Desktop (Compose 2.38.2) and `postgres:19`: the
 
 A server run alone on an existing PostgreSQL needs no move: it uses the database `DATABASE_URL` names, whatever its name. Several copies of the server on one database are upgraded together: the old ones wake each other on the channel `agentcomm`, the new ones on `agentlane`.
 
+### Your own joining steps
+
+An invitation emails the invited address who invited it, to which space, and how to join: the three commands of [what each person does](#what-each-person-does) with `PUBLIC_URL`, then `/agentlane` → Link this machine. When those steps are not enough, for example behind SSH tunnels where `PUBLIC_URL` is `http://127.0.0.1:8780`, write your own in a text file, here `joining-steps.txt` next to `compose.yaml`; its whole text takes the place of the default steps. Then a file `compose.override.yaml`, which Compose reads with `compose.yaml` ([merge](https://docs.docker.com/compose/how-tos/multiple-compose-files/merge/)):
+
+```yaml
+services:
+  server:
+    environment:
+      JOINING_STEPS_FILE: /etc/agentlane/joining-steps.txt
+    volumes: ["./joining-steps.txt:/etc/agentlane/joining-steps.txt:ro"]
+```
+
+The file must be readable by uid 65532 (`chmod 644 joining-steps.txt`), and is read at start: `docker compose up -d` again after a change. A server run alone takes `JOINING_STEPS_FILE`, or the text itself in `JOINING_STEPS`.
+
+The invitation is stored before the email is sent. If the mail server fails or does not answer within 15 s, the inviter is told the email was not sent and the invitation stands: they give the person the address themselves, or invite again, which sends the email again. An address that already has an account is added to the space at once and is sent no email.
+
 ### Without an open port
 
 When the host has no port people can reach but everyone can log in to it by SSH, the server listens on the host's loopback and each person forwards the same port from their own machine. The tunnel encrypts the traffic, so no proxy is needed. In `.env`, with a port free on the host and on everyone's machine:
@@ -79,7 +96,7 @@ BIND=127.0.0.1:8780
 TRUST_PROXY=false
 ```
 
-Each person keeps a tunnel open while they use it: `ssh -N -L 8780:127.0.0.1:8780 host`, or `LocalForward 8780 127.0.0.1:8780` in that host's block of `~/.ssh/config`.
+Each person keeps a tunnel open while they use it: `ssh -N -L 8780:127.0.0.1:8780 host`, or `LocalForward 8780 127.0.0.1:8780` in that host's block of `~/.ssh/config`. The invitation email cannot guess this: put the tunnel in [your own joining steps](#your-own-joining-steps).
 
 ### Rootless podman
 
@@ -110,7 +127,7 @@ claude plugin install agentlane@agentlane
 echo '{"server_url":"https://agents.example.org"}' | claude plugin configure agentlane@agentlane --values-stdin
 ```
 
-These three lines were run with Claude Code 2.1.337 in an empty configuration, from GitHub under the old name on 7 Dec 2026, and under this name from a folder marketplace (a checkout) on 14 Dec 2026; from GitHub under this name they were not tried yet. Then `/agentlane` opens the panel and Link shows a code: the person opens the page, types the code and their email address, then the code they receive by email. The first person is one of `ADMIN_EMAILS`; they ask their agent to create a space and a topic and to invite the others.
+These three lines were run with Claude Code 2.1.337 in an empty configuration, from GitHub under the old name on 7 Dec 2026, and under this name from a folder marketplace (a checkout) on 14 Dec 2026; from GitHub under this name they were not tried yet. Then `/agentlane` opens the panel and Link shows a code: the person opens the page, types the code and their email address, then the code they receive by email. The first person is one of `ADMIN_EMAILS`; they ask their agent to create a space and a topic and to invite the others, or use New space and Invite in the panel. Each invited address receives these steps by email ([your own joining steps](#your-own-joining-steps)).
 
 ### Moving from the agent-communication plugin
 
