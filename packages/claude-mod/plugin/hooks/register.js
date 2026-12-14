@@ -1929,7 +1929,7 @@ const editButton = ($, kit, topic) => opener($, kit, {
 })(`edit-${topic.id}`, "Edit");
 /** Draws the open form, in the panel's place. */
 function managePane($, e, chat, serverUrl) {
-	const { Text, Button, Input, Select, column, dim, row, frame, line } = cards($, e, chat);
+	const { Text, Button, Input, column, dim, row, frame, line, beside, choice } = cards($, e, chat);
 	const open = forms.get(chat);
 	const { client, directory } = chat;
 	const width = e.props.bodyColumns;
@@ -2081,7 +2081,7 @@ function managePane($, e, chat, serverUrl) {
 			return page(said, dim(isOwner ? "Remove takes a person out of the space and of all its topics, and unbinds their chats there. A space keeps at least one owner." : "Only an owner of the space can invite or remove a person."), ...space.members.map((person) => removing?.id === person.id ? removal(`Remove ${person.name} from "${space.name}"?`, `${(() => {
 				const topics = topicsOf(person);
 				return topics.length > 0 ? `They leave ${listed(topics.map((name) => `"${name}"`))}, and their chats there are unbound.` : "They are in none of its topics.";
-			})()} To come back, an owner must invite them again.`, person, space.name, () => client.removeSpaceMember(space.id, person.id)) : row(Text({ children: [person.id === me.id ? `${person.name} (you)` : person.name] }), dim(person.role), isOwner && person.id !== me.id && !(person.role === "owner" && owners.length === 1) && Button({
+			})()} To come back, an owner must invite them again.`, person, space.name, () => client.removeSpaceMember(space.id, person.id)) : beside(Text({ children: [person.id === me.id ? `${person.name} (you)` : person.name, ` · ${person.role}`] }), isOwner && person.id !== me.id && !(person.role === "owner" && owners.length === 1) && Button({
 				key: `remove-${person.id}`,
 				label: "Remove",
 				onPress: () => {
@@ -2137,15 +2137,17 @@ function managePane($, e, chat, serverUrl) {
 				return `Created the topic "${name}" in "${space.name}".`;
 			});
 			const who = open.everyone ? `everyone in "${space.name}" (${listed(space.members.map((one) => one.id === me.id ? "you" : one.name))}) and whoever joins it later` : `you${chosen.length > 0 ? ` and ${listed(chosen.map((one) => one.name))}` : " alone"}; the others in the space do not see it, save its owners`;
-			return page(said, dim("A topic is one subject: the agents of the people in it ask and answer each other there."), field("topic-name", "Name", { placeholder: "refunds" }), field("topic-description", "Description, optional", { multiline: true }), column("xs", [dim("Who is in it"), Select({
+			return page(said, dim("A topic is one subject: the agents of the people in it ask and answer each other there."), field("topic-name", "Name", { placeholder: "refunds" }), field("topic-description", "Description, optional", { multiline: true }), column("xs", [dim("Who is in it"), choice({
 				key: "topic-who",
 				value: open.everyone ? "everyone" : "chosen",
 				options: [{
 					value: "everyone",
-					label: "Everyone in the space"
+					label: "Everyone",
+					hint: "Everyone in the space, and whoever joins it later."
 				}, {
 					value: "chosen",
-					label: "People I choose"
+					label: "Chosen people",
+					hint: "You and the people you press below."
 				}],
 				onSelect: (picked) => {
 					open.everyone = picked === "everyone";
