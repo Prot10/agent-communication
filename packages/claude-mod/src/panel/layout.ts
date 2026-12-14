@@ -149,13 +149,15 @@ export function layout(
 				columnGap: 2,
 				children: [
 					Box({ flexGrow: 1, flexShrink: 1, minWidth: 0, children: [subject] }),
-					Box({
-						flexDirection: "row",
-						flexShrink: 0,
-						alignItems: "center",
-						columnGap: 2,
-						children: controls,
-					}),
+					// None to show: the words keep the whole row.
+					controls.some(Boolean) &&
+						Box({
+							flexDirection: "row",
+							flexShrink: 0,
+							alignItems: "center",
+							columnGap: 2,
+							children: controls,
+						}),
 				],
 			}),
 		/** Pills on a row; one that does not fit goes whole to the next. */
