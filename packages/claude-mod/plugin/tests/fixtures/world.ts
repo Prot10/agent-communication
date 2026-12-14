@@ -40,6 +40,7 @@ export const ALICE = {
 	email: "alice@example.test",
 };
 const BOB = { id: "00000000-0000-7000-8000-00000000000b", name: "Bob" };
+const CARLA = { id: "00000000-0000-7000-8000-00000000000c", name: "Carla" };
 /** The machine the test's token belongs to. */
 export const DEVICE = {
 	id: "00000000-0000-7000-8000-0000000000d1",
@@ -74,12 +75,29 @@ const member = (
 	mode: "review" | "automatic",
 ) => ({ ...person, card: "", mode, can_request_work: false });
 
+type Space = DirectoryResponse["spaces"][number];
+
+/** A space Alice is a member of and Carla owns, with no topic yet. */
+export const DESIGN: Space = {
+	id: "00000000-0000-7000-8000-0000000000e2",
+	name: "Design",
+	my_role: "member",
+	members: [
+		{ ...CARLA, role: "owner" },
+		{ ...ALICE, role: "member" },
+	],
+	topics: [],
+};
+
+/** Alice's directory: the space Team, which she owns, with its topic `general`, then the spaces a test adds. */
 export const directory = (
 	more: {
 		mode?: "review" | "automatic";
 		binding?: string | null;
 		owed?: Message[];
 		awaited?: Message[];
+		/** Spaces after Team, such as `DESIGN`. */
+		spaces?: Space[];
 	} = {},
 ): DirectoryResponse => ({
 	me: ALICE,
@@ -107,6 +125,7 @@ export const directory = (
 				},
 			],
 		},
+		...(more.spaces ?? []),
 	],
 });
 
