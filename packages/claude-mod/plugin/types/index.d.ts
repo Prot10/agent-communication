@@ -8,6 +8,8 @@ declare module "claude-code" {
 			gate: { turnId: string; seq: number; agents: string[] } | null;
 			/** The tab the pane shows. */
 			tab: "inbox" | "waiting" | "topics" | "tasks" | "account";
+			/** Whether the Account tab shows the list of the person's machines. */
+			machines: boolean;
 		};
 	}
 }

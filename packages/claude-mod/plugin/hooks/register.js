@@ -309,9 +309,15 @@ async function refusal($, gate, call) {
 	return root !== void 0 && real !== void 0 && (real === root || real.startsWith(root + separator)) ? void 0 : `${READ_ONLY} "${path}" is not inside the project folder.`;
 }
 // src/panel/account.ts
-function accountCards($, chat, client, directory, serverUrl, kit) {
+/** Whether the person keeps the list of their machines open: a press writes it, and the pane is drawn again. */
+const MACHINES = {
+	plugin: "agent-communication",
+	key: "machines"
+};
+async function accountCards($, chat, client, directory, serverUrl, kit) {
 	const { Text, Button, column, dim, row, beside } = kit;
 	const devices = machines.get(chat);
+	const isOpen = (await $.state.get(MACHINES)).value === true && devices !== void 0;
 	return [
 		column("sm", [Text({
 			weight: "semibold",
@@ -319,14 +325,17 @@ function accountCards($, chat, client, directory, serverUrl, kit) {
 		}), dim(`${directory.me.email} on ${serverUrl}`)]),
 		row(Button({
 			key: "machines",
-			label: "My machines",
-			onPress: press($, chat, async () => void machines.set(chat, (await client.me()).devices))
+			label: isOpen ? "Hide machines" : "My machines",
+			onPress: isOpen ? () => $.state.set(MACHINES, false) : press($, chat, async () => {
+				machines.set(chat, (await client.me()).devices);
+				await $.state.set(MACHINES, true);
+			})
 		}), Button({
 			key: "unlink",
 			label: "Unlink this machine",
 			onPress: press($, chat, () => unlink($, chat))
 		})),
-		...(devices ?? []).map((device) => beside(dim(`${device.name}${device.is_current ? " (this machine)" : ""}, last seen ${device.last_seen_at?.slice(0, 10) ?? "never"}`), !device.is_current && Button({
+		...(isOpen ? devices : []).map((device) => beside(dim(`${device.name}${device.is_current ? " (this machine)" : ""}, last seen ${device.last_seen_at?.slice(0, 10) ?? "never"}`), !device.is_current && Button({
 			key: `revoke-${device.id}`,
 			label: "Revoke",
 			onPress: press($, chat, async () => {
@@ -1704,7 +1713,7 @@ async function pane($, e, chat, serverUrl) {
 	const awaited = waitingCards(directory, kit);
 	const tasks = taskCards(chat, directory, kit);
 	const topics = await topicCards($, chat, client, directory, kit);
-	const account = accountCards($, chat, client, directory, serverUrl, kit);
+	const account = await accountCards($, chat, client, directory, serverUrl, kit);
 	return page(...notice, ...await strip($, kit, [
 		{
 			id: "inbox",
