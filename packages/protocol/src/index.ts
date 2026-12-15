@@ -390,7 +390,7 @@ export const SyncResponse = z.object({
 	turn: z.array(Message),
 	/** Read at the next turn, start none. */
 	context: z.array(Message),
-	/** Something of this person's changed during the call: read the directory again. */
+	/** Something of this person's changed during the call, or `turn` has an item after `since`: read the directory again. */
 	refresh: z.boolean(),
 });
 export type SyncResponse = z.infer<typeof SyncResponse>;
