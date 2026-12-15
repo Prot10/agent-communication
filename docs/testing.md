@@ -116,9 +116,12 @@ The Mac's DNS servers did not answer that day. The base images were fetched from
 
 On 14 Dec 2026 (issue 8) it was: `docker build --no-cache` resolved the `docker/dockerfile:1` frontend and both bases by digest, on Node 26.15.0, and `npm run test:container` passed 2 of 2 with Docker Engine 28.3.2 on macOS (Apple silicon). A build for `linux/amd64` under emulation ran `node -v` as `v26.15.0 x64`; it was not run through the tests.
 
+## The first release, 15 Dec 2026
+
+Before the tag `v0.1.0` on b68861b (CI green): `npm run check`, `npm test` (94 of 94, PostgreSQL 19), `npm run test:pg18` (94 of 94), `npm run test:mod` (56 of 56), `npm run test:container` (2 of 2); Node 26.15.0, the security release of 7 Dec 2026, was still the newest 26.x (nodejs.org/dist/index.json). The release workflow passed in 80 s with no warning. `docker buildx imagetools inspect ghcr.io/prot10/agentlane-server:0.1.0` listed `linux/amd64`, `linux/arm64` and two attestation manifests; `0.1.0`, `0.1` and `latest` answered an anonymous pull, so the package is public. On macOS (Apple silicon), in an empty folder with `compose.yaml` and a fresh `.env`, `docker compose pull` and `up -d --wait --no-build` ran migrations 001 to 004 and `/healthz` answered `{"status":"ok"}`.
+
 ## Not tried
 
-- The release workflow (`.github/workflows/release.yml`): no version tag has been pushed yet.
 - The pane, the band, the transcript cards and the toasts in the desktop app and in VS Code, the consent prompt, a press with the mouse (a button in the transcript is pressed by nothing else): an agent cannot look at Claude's own window, so what the desktop app draws is known from the declarations and from the test kit's desktop table, not from the screen. `claude plugin test` fires the presses on the mod's own tree, not on a screen.
 - The pane at about 370 px in the desktop app (issue 31): whether the tabs keep one row or break at the same place whichever is open, the underline of the open tab, Unbind beside the mode's select, the select's label whole, Revoke beside its machine. `bodyColumns` there counts cells of the code font while the tabs are in the app's own font, so each row of the strip may still wrap. Windows, WSL and VS Code were not tried either.
 - The cards of issue 27 (a colleague's reply whole in the `ask` card, a colleague's question above the `reply` card) in the desktop app: looked at in a terminal only.
