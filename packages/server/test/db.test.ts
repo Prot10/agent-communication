@@ -3,7 +3,11 @@ import { test } from "node:test";
 import { connect, migrate } from "../src/db.ts";
 import { createDatabase } from "./helpers.ts";
 
-const MIGRATIONS = ["001_init.sql", "002_tasks_decisions.sql"];
+const MIGRATIONS = [
+	"001_init.sql",
+	"002_tasks_decisions.sql",
+	"004_exchange_replies.sql",
+];
 
 test("migrations build the schema from an empty database, once", async () => {
 	const database = await createDatabase();

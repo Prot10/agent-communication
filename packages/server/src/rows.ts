@@ -6,6 +6,16 @@ import type { Sql } from "./db.ts";
 export const OPEN_WORK = ["submitted", "working"];
 
 /**
+ * Is message `m` still owed its reply? It has no final answer or work result,
+ * and no answer with a question that itself waits for its final answer
+ * (issue 51: a question back is answered, then its addressee replies again).
+ */
+export const awaitsReply = (sql: Sql) => sql`
+	not exists (select 1 from messages r where r.reply_to = m.seq
+		and (r.kind <> 'answer_question' or not exists (
+			select 1 from messages f where f.reply_to = r.seq and f.kind = 'final_answer')))`;
+
+/**
  * The columns of a Message, for a query over `messages m` joined to
  * `topics t` and `users u` (the sender). A request that is running reads
  * input-required while a question its chat asked about it is open.
@@ -17,7 +27,7 @@ export const messageColumns = (sql: Sql) => sql`
 	coalesce(m.exchange, case when m.kind in ('question', 'work_request') then m.seq end) as exchange,
 	case when m.work_state = 'working' and exists (
 		select 1 from messages q where q.work_ref = m.seq
-			and not exists (select 1 from messages f where f.exchange = q.seq and f.kind = 'final_answer')
+			and not exists (select 1 from messages f where f.reply_to = q.seq and f.kind = 'final_answer')
 	) then 'input-required' else m.work_state end as work_state`;
 
 // biome-ignore lint/suspicious/noExplicitAny: a row of the query above.

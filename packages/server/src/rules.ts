@@ -1,5 +1,7 @@
 // The rules of an exchange (docs/concepts.md, "Exchanges"; decision 6), as a
-// function of the message replied to. No database here.
+// function of the message replied to. No database here. A final answer closes
+// the exchange only when it answers the message that opened it; one to a
+// question back answers that question, and the exchange goes on (issue 51).
 import type { MessageKind } from "@agentlane/protocol";
 
 export type ReplyKind = "final_answer" | "answer_question" | "work_result";
@@ -9,7 +11,10 @@ export type Parent = {
 	kind: MessageKind;
 	addressee_id: string | null;
 	work_state: string | null;
-	has_reply: boolean;
+	/** It has its final answer or work result. */
+	is_settled: boolean;
+	/** The answer with a question its addressee sent on it that still waits for its own answer. */
+	open_question_back: number | null;
 	/** Answers with a question already in its exchange, from both sides. */
 	counter_questions: number;
 };
@@ -43,12 +48,20 @@ export function refuseReply(
 			message: "Only the person a message was addressed to can reply to it.",
 		};
 	}
-	if (parent.has_reply) {
+	if (parent.is_settled) {
 		return {
 			status: 409,
 			code: "already_replied",
 			message:
 				"This message already has its reply. To say more, open a new exchange with ask.",
+		};
+	}
+	// A question back is answered before the message it was asked on takes another reply.
+	if (parent.open_question_back !== null) {
+		return {
+			status: 409,
+			code: "question_back_open",
+			message: `Your question back #${parent.open_question_back} on this message waits for its answer. Reply once it has arrived.`,
 		};
 	}
 	if (!ACCEPTS[parent.kind].includes(kind)) {

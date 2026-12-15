@@ -20,6 +20,7 @@ import { body, type Env, idParam, Refusal, type Server } from "./http.ts";
 import { wake } from "./hub.ts";
 import { invitationMail, sendInvitation } from "./invitations.ts";
 import {
+	awaitsReply,
 	messageColumns,
 	OPEN_WORK,
 	taskRows,
@@ -124,7 +125,7 @@ async function directory(
 		join topics t on t.id = m.topic_id join users u on u.id = m.sender_id
 		where m.${sql(mine)} = ${me.id}
 			and m.kind in ('question', 'answer_question', 'work_request')
-			and not exists (select 1 from messages r where r.reply_to = m.seq)
+			and ${awaitsReply(sql)}
 			and (m.work_state is null or m.work_state in ${sql(OPEN_WORK)})
 			and exists (select 1 from topic_members tm where tm.topic_id = m.topic_id and tm.user_id = ${me.id})
 		order by m.seq`;
