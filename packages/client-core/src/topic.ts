@@ -22,7 +22,7 @@ export type Exchange = {
 	/** The final answer or the work result; absent while open, and on a request declined or cancelled. */
 	closing?: Message;
 	state: ExchangeState;
-	/** The time of its last message, or of its closing. */
+	/** The time of its last message, or of its work request's latest state (accepted, declined, cancelled), whichever is later. */
 	at: string;
 };
 
@@ -105,7 +105,10 @@ export function exchanges(
 					: last.sender.id === me
 						? "i_wait"
 						: "open",
-			at: last.created_at,
+			at:
+				opening.work_state_at && opening.work_state_at > last.created_at
+					? opening.work_state_at
+					: last.created_at,
 		});
 	}
 	return {
@@ -149,10 +152,14 @@ export function topicView(input: {
 				at: message.created_at,
 				message,
 			})),
-		// A task carries no time of closing: it is placed by its creation.
+		// Placed when it was closed; by its creation from a server older than issue 40.
 		...input.tasks
 			.filter((task) => task.status === "done" || task.status === "cancelled")
-			.map((task) => ({ kind: "task" as const, at: task.created_at, task })),
+			.map((task) => ({
+				kind: "task" as const,
+				at: task.closed_at ?? task.created_at,
+				task,
+			})),
 		...input.decisions.map((decision) => ({
 			kind: "decision" as const,
 			at: decision.decided_at,

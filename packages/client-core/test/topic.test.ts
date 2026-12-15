@@ -156,6 +156,19 @@ test("a work request is settled by its result, or when declined or cancelled", (
 	).exchanges;
 	assert.equal(done?.state, "settled");
 	assert.equal(done?.closing?.kind, "work_result");
+	// Declined later than it was sent: placed when it was declined.
+	const [declined] = exchanges(
+		[
+			message({
+				seq: 23,
+				kind: "work_request",
+				work_state: "rejected",
+				work_state_at: at(50),
+			}),
+		],
+		alice.id,
+	).exchanges;
+	assert.deepEqual([declined?.state, declined?.at], ["settled", at(50)]);
 });
 
 test("a page that starts inside an exchange names the exchange to fetch whole", () => {
@@ -222,7 +235,8 @@ test("the topic: what waits on me, what I wait on, what is settled newest first,
 						? `task ${item.task.id}`
 						: `decision ${item.decision.id}`,
 		),
-		["decision 1", "exchange 34", "note 33", "task 8", "task 5", "exchange 1"],
+		// Each task by when it was closed (8 at minute 48, 5 at 45).
+		["task 8", "task 5", "decision 1", "exchange 34", "note 33", "exchange 1"],
 	);
 	const sent = view.settled.find(
 		(item) => item.kind === "exchange" && item.exchange.seq === 34,
