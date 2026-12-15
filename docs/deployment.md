@@ -29,7 +29,7 @@ curl http://127.0.0.1:8080/healthz        # {"status":"ok"}
 
 Other settings and their defaults: `packages/server/src/config.ts`. A setting named `X` can come from a file named by `X_FILE`.
 
-- **The image.** `docker compose up` pulls `ghcr.io/prot10/agentlane-server`. No image is published yet: until the first release, `docker compose up -d --build` builds it from the checkout (not tried in that form: the test builds with `npm run build:image` and lays `test/compose.test.yaml` over `compose.yaml`). After the first release, check on the package page that the image is public (not tried).
+- **The image.** `docker compose up` pulls `ghcr.io/prot10/agentlane-server`, public since 0.1.0 (15 Dec 2026), for amd64 and arm64. `docker compose up -d --build` builds it from the checkout instead (not tried in that form: the test builds with `npm run build:image` and lays `test/compose.test.yaml` over `compose.yaml`).
 - **An existing PostgreSQL** (18 or later): run the image alone with `DATABASE_URL` and `DATABASE_PASSWORD_FILE`. The server creates its tables at start. Not tried outside `compose.yaml`.
 - **Upgrade**: from a version before the rename, [the steps below](#upgrading-from-agent-communication). Otherwise set `AGENTLANE_VERSION`, `docker compose pull && docker compose up -d --wait`. Migrations run at start and only go forward: back up first.
 - **Backup**: `docker compose exec postgres pg_dump -U agentlane agentlane > backup.sql`. Not tried.
@@ -55,7 +55,7 @@ In `.env`, rename `AGENTCOMM_VERSION` to `AGENTLANE_VERSION` if it is set, and c
 docker compose up -d --wait postgres
 docker compose exec -T postgres pg_restore -U agentlane -d agentlane \
   --no-owner --no-privileges --exit-on-error < agentcomm.dump
-docker compose up -d --wait             # --build until an image is published
+docker compose up -d --wait
 curl http://127.0.0.1:8080/healthz      # {"status":"ok"}
 ```
 
@@ -102,7 +102,7 @@ Each person keeps a tunnel open while they use it: `ssh -N -L 8780:127.0.0.1:878
 
 What a host with rootless podman 5.8.2, podman-compose 1.5.0 and SELinux enforcing needed (7 Dec 2026):
 
-- **Build the image there** until the first release: `podman-compose build server`. Podman warns that the image's `HEALTHCHECK` is dropped in the OCI format; the server still answers `/healthz`.
+- **The image**: 0.1.0 and later are pulled (`podman pull ghcr.io/prot10/agentlane-server:<version>`; not tried with podman). Before the first release it was built there: `podman-compose build server`. Podman warns that the image's `HEALTHCHECK` is dropped in the OCI format; the server still answers `/healthz`.
 - **Pull PostgreSQL by its full name first**, `podman pull docker.io/library/postgres:19`. Without it, `podman-compose up -d` sat for 5 minutes and started nothing on a host with `short-name-mode = "enforcing"`; the cause was not confirmed.
 - **Let the containers read the secret files**: the `secrets/` folder readable by all (`chmod 755`), and a file next to `compose.yaml`, here `compose.host.yaml`:
 
@@ -151,7 +151,7 @@ Tried on 14 Dec 2026 with Claude Code 2.1.337 in an empty configuration (`CLAUDE
 
 ## Releasing the server
 
-A tag `v<major>.<minor>.<patch>` on a commit whose CI is green makes `.github/workflows/release.yml` publish the image for amd64 and arm64 as `<version>`, `<major>.<minor>` and `latest`. The workflow has never run. Steps and checks: skill `agentlane-server-release`.
+A tag `v<major>.<minor>.<patch>` on a commit whose CI is green makes `.github/workflows/release.yml` publish the image for amd64 and arm64 as `<version>`, `<major>.<minor>` and `latest`. Its first run published 0.1.0 on 15 Dec 2026. Steps and checks: skill `agentlane-server-release`.
 
 ## Inside an organisation
 
