@@ -236,6 +236,8 @@ export const HistoryQuery = z.object({
 	before: z.coerce.number().int().positive().optional(),
 	limit: z.coerce.number().int().min(1).max(100).default(30),
 	q: z.string().trim().min(1).max(200).optional(),
+	/** Only the messages of one exchange: the one that opened it and every reply in it. */
+	exchange: z.coerce.number().int().positive().optional(),
 });
 export type HistoryQuery = z.input<typeof HistoryQuery>;
 
