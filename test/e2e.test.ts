@@ -2,7 +2,7 @@
 // through the server in its container. Each session is a headless `claude -p`
 // kept open on stdin, with the mod loaded from this checkout.
 //   npm run test:e2e
-// It spends model turns (five here) on the account of whoever runs it.
+// It spends model turns (eleven here) on the account of whoever runs it.
 import assert from "node:assert/strict";
 import { type ChildProcess, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -103,9 +103,14 @@ class Session {
 		return this.results()[count - 1] ?? "";
 	}
 
-	/** Every tool the model called, by name. */
-	tools(): string[] {
+	/** Every tool the model called, by name; with `turn`, in that turn only (1 is the first). */
+	tools(turn?: number): string[] {
+		let done = 0;
 		return this.events
+			.filter((event) => {
+				if (event.type === "result") done += 1;
+				return turn === undefined || done === turn - 1;
+			})
 			.filter((event) => event.type === "assistant")
 			.flatMap((event) => event.message.content)
 			.filter((block) => block.type === "tool_use")
@@ -131,7 +136,7 @@ after(() => {
 	down();
 });
 
-test("Alice's agent asks Bob's; Bob's bound chat answers from its project, read-only; the answer reaches Alice's chat", {
+test("Alice's agent asks Bob's; Bob's bound chat answers from its project, read-only; the answer reaches Alice's chat; after a question back, Bob's final answer reaches her in the same exchange", {
 	timeout: 900_000,
 }, async () => {
 	const aliceToken = await link(ADMIN, "Alice");
@@ -209,6 +214,62 @@ test("Alice's agent asks Bob's; Bob's bound chat answers from its project, read-
 	assert.match(await alice.turn(3), /8443/);
 	const { awaited } = (await call(aliceToken, "GET", "/v1/directory")).body;
 	assert.deepEqual(awaited, []);
+
+	// Issue 51: Bob's agent asks back, Alice's answers it, and Bob's then
+	// answers her question in the same exchange. Bob tells his chat when to
+	// ask back; Alice's topic is automatic, so her answer leaves unreviewed.
+	bob.say(
+		'From now on, when a colleague asks for the port of the payments service without naming the environment, reply with kind "question" asking which environment they mean, and give the port only once they have answered. Reply with the single word ok.',
+	);
+	await bob.turn(3);
+	await call(aliceToken, "PUT", `/v1/topics/${topic}/me`, {
+		mode: "automatic",
+	});
+	alice.say(
+		'Use the ask tool of the agentlane plugin once: in the topic "general", ask Bob which port the payments service listens on, without naming an environment. If you are asked, our environment is staging. When the tool has answered, reply with the single word asked.',
+	);
+	await alice.turn(4);
+	// Bob's chat asks back; Alice's chat answers that in its read-only turn.
+	await bob.turn(4);
+	await alice.turn(5);
+	// The answer starts a turn in Bob's chat, which answers the question; the
+	// final answer reaches Alice's chat.
+	await bob.turn(5);
+	await alice.turn(6);
+	const asked = messages.length;
+	const round = (
+		(await call(aliceToken, "GET", `/v1/topics/${topic}/messages`)).body as {
+			messages: Message[];
+		}
+	).messages.slice(asked);
+	const opening = round[0]?.seq;
+	assert.deepEqual(
+		round.map((message) => [
+			message.kind,
+			message.sender.name,
+			message.reply_to === opening ? "question" : message.reply_to,
+			message.exchange,
+		]),
+		[
+			["question", "Alice", null, opening],
+			["answer_question", "Bob", "question", opening],
+			["final_answer", "Alice", round[1]?.seq, opening],
+			["final_answer", "Bob", "question", opening],
+		],
+	);
+	assert.match(round[3]?.text ?? "", /8443/);
+	for (const token of [aliceToken, bobToken]) {
+		const { owed, awaited } = (await call(token, "GET", "/v1/directory")).body;
+		assert.deepEqual([owed, awaited], [[], []]);
+	}
+	// The answering turns ran reads and the plugin's answering tools only.
+	for (const name of [...bob.tools(4), ...alice.tools(5), ...bob.tools(5)])
+		assert.match(
+			name,
+			/^(Read|Grep|Glob|mcp__agentlane__(reply|history|directory))$/,
+		);
+	assert.ok(alice.tools(5).includes(`${TOOL}reply`));
+	assert.ok(bob.tools(5).includes(`${TOOL}reply`));
 
 	console.log(
 		`model cost of this run: ${(alice.cost() + bob.cost()).toFixed(2)} USD`,
