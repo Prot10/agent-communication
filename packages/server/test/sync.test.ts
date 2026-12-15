@@ -200,6 +200,22 @@ test("a held call answers as soon as something arrives, and at the end of the ho
 	assert.equal(server.hub.waiting, 0);
 });
 
+test("a question that came between two calls asks for the directory to be read again", async () => {
+	const c = chats();
+	await settle(c);
+	// Carol's held call wakes on the question's notification, so by the time it
+	// answers the notification has come and gone, with no call of Bob's to wake.
+	const carolWaits = sync(c.carol, { hold: 10 });
+	await until(() => server.hub.idle === 1);
+	await sent(c.alice, { kind: "question", to: t.bob.id, text: "Between?" });
+	assert.deepEqual(texts((await carolWaits).context), ["Between?"]);
+
+	const bob = await sync(c.bob, { hold: 10 });
+	assert.deepEqual([texts(bob.turn), bob.refresh], [["Between?"], true]);
+	// Served again until delivered, it is no longer new.
+	assert.equal((await sync(c.bob)).refresh, false);
+});
+
 test("a change of a work request wakes the other side to read the directory again", async () => {
 	const c = chats();
 	await t.alice.call("PUT", `/v1/topics/${t.topic}/members/${t.alice.id}`, {

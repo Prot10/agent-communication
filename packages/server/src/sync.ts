@@ -108,11 +108,18 @@ export function syncRoutes(app: Hono<Env>, { sql, hub }: Server): void {
 					[...found.turn, ...found.context].some(
 						(message) => message.seq > since,
 					);
+				// A new turn item was notified with the caller's name at its commit,
+				// but the read can see the row before the notification arrives, or
+				// the notification came between two calls (issue 63).
+				const refresh =
+					watch.mine ||
+					(since !== undefined &&
+						found.turn.some((message) => message.seq > since));
 				const left = deadline - Date.now();
 				if (isNew || watch.mine || left <= 0 || hub.closed) {
 					return c.json({
 						...found,
-						refresh: watch.mine,
+						refresh,
 					} satisfies SyncResponse);
 				}
 				await watch.next(left, gone);
