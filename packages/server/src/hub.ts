@@ -23,7 +23,13 @@ export type Watch = {
 	close(): void;
 };
 
-type Waiter = { userId: string; watch: Watch; wake(mine: boolean): void };
+type Waiter = {
+	userId: string;
+	watch: Watch;
+	/** In `next()`: the last read found nothing new. */
+	idle: boolean;
+	wake(mine: boolean): void;
+};
 
 export class Hub {
 	readonly #waiters = new Set<Waiter>();
@@ -33,6 +39,13 @@ export class Hub {
 	/** Calls being held. */
 	get waiting(): number {
 		return this.#waiters.size;
+	}
+
+	/** Of the calls held, those waiting for a notification. */
+	get idle(): number {
+		let idle = 0;
+		for (const waiter of this.#waiters) if (waiter.idle) idle += 1;
+		return idle;
 	}
 
 	/** Listens on a connection of its own, which the client library reopens when it drops. */
@@ -57,6 +70,7 @@ export class Hub {
 		let resolve: (() => void) | undefined;
 		const waiter: Waiter = {
 			userId,
+			idle: false,
 			wake: (forMe) => {
 				mine ||= forMe;
 				pending = true;
@@ -74,11 +88,13 @@ export class Hub {
 							signal.removeEventListener("abort", finish);
 							resolve = undefined;
 							pending = false;
+							waiter.idle = false;
 							done();
 						};
 						const timer = setTimeout(finish, ms);
 						signal.addEventListener("abort", finish);
 						resolve = finish;
+						waiter.idle = true;
 						if (pending || signal.aborted) finish();
 					}),
 				close: () => this.#waiters.delete(waiter),
