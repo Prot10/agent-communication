@@ -349,6 +349,86 @@ test(
 );
 
 test(
+	"who closed each task and when, and when a work request was accepted, declined or cancelled",
+	OPTIONS,
+	async ($, on) => {
+		const server = world(on);
+		session(on);
+		// Alice asked Bob for work he declined (1); Bob asked her for work and cancelled it (2);
+		// Alice asked Bob for work he accepted (3).
+		const declined = said(1, {
+			kind: "work_request",
+			sender: ALICE,
+			addressee: BOB,
+			work_state: "rejected",
+			work_state_at: at(20),
+			text: "Rotate the key.",
+		});
+		const cancelled = said(2, {
+			kind: "work_request",
+			work_state: "canceled",
+			work_state_at: at(21),
+			text: "Rename the service.",
+		});
+		const accepted = said(3, {
+			kind: "work_request",
+			sender: ALICE,
+			addressee: BOB,
+			work_state: "working",
+			work_state_at: at(22),
+			text: "Update the changelog.",
+		});
+		server.directory = directory({ awaited: [accepted] });
+		topicServer(
+			server,
+			[declined, cancelled, accepted],
+			[
+				task(4, "done", 4, { closed_at: at(30), closed_by: CAROL }),
+				task(5, "cancelled", 5, { closed_at: at(31), closed_by: BOB }),
+				// Done before the server kept who closed it.
+				task(6, "done", 6, { closed_at: at(25), closed_by: null }),
+			],
+		);
+		await $.session.start(START);
+		await server.clock.settle();
+		const pane = await $.ui.mount(PANE);
+		await pane.press({ key: "tab-topics" });
+		await pane.press({ key: `history-${TOPIC.id}` });
+		await server.clock.settle();
+
+		// Settled, newest first: each task when it was closed, each request when it was declined or cancelled.
+		const kinds = await weighted(pane, "semibold");
+		expect(kinds.slice(kinds.indexOf("Task #5"))).toEqual([
+			"Task #5",
+			"Task #4",
+			"Task #6",
+			"Work request",
+			"Work you asked for",
+		]);
+		const lines = await dims(pane);
+		for (const line of [
+			"Done by Carol · 14 Dec 10:30 UTC",
+			"Cancelled by Bob · 14 Dec 10:31 UTC",
+			"Done · 14 Dec 10:25 UTC",
+			"Declined by Bob · 14 Dec 10:20 UTC",
+			"Cancelled by Bob · 14 Dec 10:21 UTC",
+			"Accepted by Bob · 14 Dec 10:22 UTC",
+		])
+			expect(lines).toContain(line);
+
+		// The messages in order say the same.
+		await pane.press({ key: "history-view" });
+		const inOrder = await dims(pane);
+		for (const line of [
+			"Declined by Bob · 14 Dec 10:20 UTC",
+			"Cancelled by Bob · 14 Dec 10:21 UTC",
+			"Accepted by Bob · 14 Dec 10:22 UTC",
+		])
+			expect(inOrder).toContain(line);
+	},
+);
+
+test(
 	"a page that starts inside an exchange fetches the messages it names, and Older reads the page before",
 	OPTIONS,
 	async ($, on) => {

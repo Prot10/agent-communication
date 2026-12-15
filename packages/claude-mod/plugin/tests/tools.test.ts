@@ -323,6 +323,94 @@ test(
 );
 
 test(
+	"the history and task tools say who closed a task and when a work request was accepted, declined or cancelled",
+	OPTIONS,
+	async ($, on) => {
+		const server = world(on);
+		session(on);
+		const closed = {
+			topic: TOPIC,
+			body: "",
+			created_by: ALICE,
+			claimed_by: null,
+			lease_until: null,
+			created_at: "2026-12-06T10:00:00.000Z",
+		};
+		const tasks = [
+			{
+				...closed,
+				id: 7,
+				title: "Rotate the key",
+				status: "done",
+				closed_at: "2026-12-06T11:15:00.000Z",
+				closed_by: { id: "b", name: "Bob" },
+			},
+			{
+				...closed,
+				id: 8,
+				title: "Rename",
+				status: "cancelled",
+				closed_at: "2026-12-06T11:20:00.000Z",
+				closed_by: ALICE,
+			},
+			// Done before the server kept who closed it.
+			{
+				...closed,
+				id: 9,
+				title: "Old",
+				status: "done",
+				closed_at: "2026-12-05T09:00:00.000Z",
+				closed_by: null,
+			},
+		];
+		const work = (seq: number, work_state: string, work_state_at: string) =>
+			message({
+				seq,
+				exchange: seq,
+				kind: "work_request",
+				work_state,
+				work_state_at,
+				text: `work ${seq}`,
+			} as never);
+		server.answer = ({ path }) =>
+			path.endsWith("/tasks?all=true")
+				? { status: 200, body: { tasks } }
+				: path.includes("/messages")
+					? {
+							status: 200,
+							body: {
+								messages: [
+									work(20, "submitted", "2026-12-06T10:00:00.000Z"),
+									work(21, "rejected", "2026-12-06T10:40:00.000Z"),
+									work(22, "canceled", "2026-12-06T10:41:00.000Z"),
+									// Declined before the server kept the time.
+									{ ...work(23, "rejected", ""), work_state_at: null },
+								],
+							},
+						}
+					: undefined;
+		await $.session.start(START);
+		await server.clock.settle();
+
+		expect(
+			(
+				await $.tool.run(
+					call("task", { action: "list", topic: "general", all: true }),
+				)
+			).result,
+		).toBe(
+			'Tasks of "general":\n#7 [done by Bob 2026-12-06 11:15 UTC] Rotate the key\n#8 [cancelled by Alice 2026-12-06 11:20 UTC] Rename\n#9 [done 2026-12-05 09:00 UTC] Old',
+		);
+		const history = (await $.tool.call(call("history", { topic: "general" })))
+			.result;
+		expect(history).toContain("[submitted]: work 20");
+		expect(history).toContain("[rejected 2026-12-06 10:40]: work 21");
+		expect(history).toContain("[canceled 2026-12-06 10:41]: work 22");
+		expect(history).toContain("[rejected]: work 23");
+	},
+);
+
+test(
 	"without a token the tools say how to link, and call nothing",
 	OPTIONS,
 	async ($, on) => {

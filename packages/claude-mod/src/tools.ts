@@ -56,7 +56,7 @@ const who = (message: Message): string =>
 		? `${message.sender.name}'s agent`
 		: message.sender.name;
 const line = (message: Message): string =>
-	`#${message.seq} ${message.created_at.slice(0, 16).replace("T", " ")} ${message.kind.replace("_", " ")} from ${who(message)}${message.addressee ? ` to ${message.addressee.name}` : ""}${message.work_state ? ` [${message.work_state}]` : ""}: ${message.text}`;
+	`#${message.seq} ${message.created_at.slice(0, 16).replace("T", " ")} ${message.kind.replace("_", " ")} from ${who(message)}${message.addressee ? ` to ${message.addressee.name}` : ""}${message.work_state ? ` [${message.work_state}${message.work_state !== "submitted" && message.work_state_at ? ` ${minute(message.work_state_at)}` : ""}]` : ""}: ${message.text}`;
 
 const PRESENCE = {
 	online: "their chat is open and will read it now",
@@ -431,7 +431,10 @@ const manage: Handler = async ($, chat, input) => {
 /** The members of the space a topic belongs to. */
 const minute = (time: string): string => time.slice(0, 16).replace("T", " ");
 const taskLine = (task: Task): string =>
-	`#${task.id} [${task.claimed_by ? `claimed by ${task.claimed_by.name} until ${minute(task.lease_until ?? "")} UTC` : task.status}] ${task.title}${task.body ? `: ${task.body}` : ""}`;
+	`#${task.id} [${task.claimed_by ? `claimed by ${task.claimed_by.name} until ${minute(task.lease_until ?? "")} UTC` : closing(task)}] ${task.title}${task.body ? `: ${task.body}` : ""}`;
+/** An open task's status; a closed one's with who closed it and when, as far as the server says. */
+const closing = (task: Task): string =>
+	`${task.status}${task.closed_by ? ` by ${task.closed_by.name}` : ""}${task.closed_at ? ` ${minute(task.closed_at)} UTC` : ""}`;
 
 const TASK_ACTIONS = ["claim", "release", "done", "cancel"] as const;
 

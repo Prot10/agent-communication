@@ -199,6 +199,12 @@ export const writer = (message: Message, me: string): string =>
 			? `${message.sender.name}'s agent`
 			: message.sender.name;
 
+/** A person named from the reader's side. */
+const name = (
+	person: { id: string; name: string } | null,
+	me: string,
+): string => (person === null ? "?" : person.id === me ? "you" : person.name);
+
 const to = (message: Message, me: string): string =>
 	message.addressee === null
 		? "the topic"
@@ -288,6 +294,23 @@ export async function historyView(
 	const stamp = (message: Message) =>
 		`${writer(message, me)} to ${to(message, me)} (#${message.seq}) · ${when(message.created_at)}`;
 
+	/** A work request's step after it was sent, with who took it and when: accepted, declined, cancelled. */
+	const stepOf = (message: Message): RenderChildren => {
+		const steps: Partial<Record<string, string>> = {
+			working: `Accepted by ${name(message.addressee, me)}`,
+			rejected: `Declined by ${name(message.addressee, me)}`,
+			canceled: `Cancelled by ${name(message.sender, me)}`,
+		};
+		const step =
+			message.kind === "work_request" && steps[message.work_state ?? ""];
+		return (
+			step &&
+			dim(
+				`${step}${message.work_state_at ? ` · ${when(message.work_state_at)}` : ""}`,
+			)
+		);
+	};
+
 	/** A message alone: a pending one, a note, a line of the messages in order. */
 	const one = (message: Message, kind: string, states: RenderChildren[] = []) =>
 		said({
@@ -297,6 +320,7 @@ export async function historyView(
 			byline: `${stamp(message)}${message.exchange !== null && message.exchange !== message.seq ? ` · on #${message.exchange}` : ""}`,
 			text: message.text,
 			isWhole: true,
+			more: [stepOf(message)],
 		});
 
 	const statePill = (exchange: Exchange) => {
@@ -337,6 +361,7 @@ export async function historyView(
 			byline: stamp(first),
 			text: first.text,
 			isWhole: true,
+			more: [stepOf(first)],
 		};
 		return exchangeCard(kit, opening, replies, me, (reply) =>
 			when(reply.created_at),
@@ -362,6 +387,11 @@ export async function historyView(
 				line(task.title),
 				task.body !== "" && dim(task.body, 4),
 				dim(`Created by ${task.created_by.name} · ${when(task.created_at)}`),
+				// From a server older than issue 40 a closed task carries neither.
+				task.closed_at &&
+					dim(
+						`${task.status === "done" ? "Done" : "Cancelled"}${task.closed_by ? ` by ${task.closed_by.name}` : ""} · ${when(task.closed_at)}`,
+					),
 			],
 		);
 

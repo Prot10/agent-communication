@@ -18,8 +18,8 @@ import { askedSeq, text } from "./tools.ts";
 /** The card kit of one surface, as `cards` in `panel.ts` gives it. */
 export type Kit = ReturnType<typeof cards>;
 
-/** What opens an exchange's card: the fields of a card of something said. */
-export type Opening = Omit<Parameters<Kit["said"]>[0], "more">;
+/** What opens an exchange's card: the fields of a card of something said; its `more` follows the replies. */
+export type Opening = Parameters<Kit["said"]>[0];
 
 /** What a message is, as the line above its words names it. */
 const KIND: Record<Message["kind"], string> = {
@@ -56,18 +56,21 @@ export function exchangeCard(
 ) {
 	return kit.said({
 		...opening,
-		more: replies.map((one) =>
-			kit.Box({
-				flexDirection: "column",
-				marginTop: 1,
-				children: [
-					kit.dim(
-						`${closesExchange(one) || one.kind !== "final_answer" ? KIND[one.kind] : `Answer to #${one.reply_to}`} from ${sentBy(one, me)} (#${one.seq})${stamp ? ` · ${stamp(one)}` : ""}`,
-					),
-					kit.Text({ children: [one.text] }),
-				],
-			}),
-		),
+		more: [
+			...replies.map((one) =>
+				kit.Box({
+					flexDirection: "column",
+					marginTop: 1,
+					children: [
+						kit.dim(
+							`${closesExchange(one) || one.kind !== "final_answer" ? KIND[one.kind] : `Answer to #${one.reply_to}`} from ${sentBy(one, me)} (#${one.seq})${stamp ? ` · ${stamp(one)}` : ""}`,
+						),
+						kit.Text({ children: [one.text] }),
+					],
+				}),
+			),
+			...(opening.more ?? []),
+		],
 	});
 }
 
