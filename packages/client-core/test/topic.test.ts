@@ -80,11 +80,12 @@ const decision = (id: number, minute: number): Decision => ({
 	superseded_by: null,
 });
 
-// Bob asks Alice (1); Alice's agent answers with a question (2); Bob answers it (3) and Alice's agent closes (4).
+// Bob asks Alice (1); Alice's agent asks back (2); Bob answers that (3), and
+// Alice's agent answers the question, which closes the exchange (4).
 const asked = message({ seq: 1 });
 const back = reply(asked, 2, "answer_question");
-const again = reply(back, 3, "answer_question");
-const closed = reply(again, 4, "final_answer");
+const again = reply(back, 3, "final_answer");
+const closed = reply(asked, 4, "final_answer");
 
 test("an exchange is whole: question, questions back and the final answer, with who answered", () => {
 	const [exchange] = exchanges(
@@ -100,6 +101,13 @@ test("an exchange is whole: question, questions back and the final answer, with 
 	assert.equal(exchange?.closing?.sender.id, alice.id);
 	assert.equal(exchange?.closing?.by, "agent");
 	assert.equal(exchange?.at, at(4));
+});
+
+test("the answer to a question back leaves the exchange open, on the one who asked back", () => {
+	const [open] = exchanges([asked, back, again], alice.id).exchanges;
+	assert.deepEqual([open?.state, open?.closing], ["waits_on_me", undefined]);
+	const [other] = exchanges([asked, back, again], bob.id).exchanges;
+	assert.equal(other?.state, "i_wait");
 });
 
 test("where an open exchange stands: on me, on the other, or between others", () => {
@@ -146,13 +154,13 @@ test("a work request is settled by its result, or when declined or cancelled", (
 	assert.equal(done?.closing?.kind, "work_result");
 });
 
-test("a page that starts inside an exchange names the messages to fetch for it", () => {
-	// The newest page holds 3 and 4 only: 2 is what 3 replies to, 1 the opening.
+test("a page that starts inside an exchange names the exchange to fetch whole", () => {
+	// The newest page holds 3 and 4 only. 4 answers 1, past 2 and 3: only the
+	// exchange, fetched whole, gives what lies between.
 	const partial = exchanges([again, closed], alice.id);
 	assert.deepEqual(partial.exchanges, []);
-	assert.deepEqual(partial.missing, [2, 1]);
-	// With 2 fetched, 1 is still missing; with 1 too, the exchange is whole.
-	assert.deepEqual(exchanges([back, again, closed], alice.id).missing, [1]);
+	assert.deepEqual(partial.missing, [1]);
+	assert.deepEqual(exchanges([closed], alice.id).missing, [1]);
 	assert.deepEqual(
 		exchanges([asked, back, again, closed], alice.id).missing,
 		[],

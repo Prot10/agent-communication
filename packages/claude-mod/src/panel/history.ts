@@ -32,8 +32,10 @@ export const HISTORY = {
 
 /** Messages a page: the `history` tool's default. */
 export const PAGE = 30;
-/** Messages fetched one by one to make a cut exchange whole, at most, per load. */
+/** Exchanges cut by a page and fetched whole, at most, per load. */
 const MAX_FETCHED = 40;
+/** The largest page the server gives: more than the messages of one exchange. */
+const EXCHANGE_PAGE = 100;
 
 type Loaded = {
 	topicId: string;
@@ -53,7 +55,7 @@ type Loaded = {
 /** What each chat's open history holds. */
 const loaded = new Map<Chat, Loaded>();
 
-/** Fetches the messages a loaded reply names until each exchange shown is whole. */
+/** Fetches whole each exchange a loaded reply belongs to whose opening is not loaded. */
 async function whole(
 	client: Client,
 	topicId: string,
@@ -68,7 +70,10 @@ async function whole(
 		);
 		if (next === undefined) break;
 		tried.add(next);
-		const page = await client.history(topicId, { before: next + 1, limit: 1 });
+		const page = await client.history(topicId, {
+			exchange: next,
+			limit: EXCHANGE_PAGE,
+		});
 		for (const one of page.messages) all.set(one.seq, one);
 	}
 	return [...all.values()];

@@ -47,8 +47,18 @@ export type Chat = {
 	handled: Set<number>;
 	/** Deliveries, one at a time. */
 	queue: Promise<void>;
-	/** The question submitted to this chat, the turn that answers it once it has started, and what ends the wait for that turn. */
-	answering?: { message: Message; turnId?: string; end: () => void };
+	/**
+	 * The question submitted to this chat, the message whose frame was
+	 * submitted (the question, or the answer to a question back asked on it),
+	 * the turn that answers it once it has started, and what ends the wait for
+	 * that turn.
+	 */
+	answering?: {
+		message: Message;
+		framed: number;
+		turnId?: string;
+		end: () => void;
+	};
 	/** A loop is being started. */
 	isConnecting?: boolean;
 	/** A linking under way: what the person types, and where. */

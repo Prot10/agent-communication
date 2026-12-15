@@ -1,7 +1,11 @@
 // The chat's connection: the token, the sync loop, and what arrives through
-// it. A question starts a turn of its own; a reply enters the turn that
-// runs; the rest is a row of context that starts nothing.
+// it. A question starts a turn of its own, and so does the answer to a
+// question back this chat asked (the turn answers the message it was asked
+// on); a reply that closes an exchange enters the turn that runs; the rest is
+// a row of context that starts nothing.
 import {
+	answeredBackFrame,
+	closesExchange,
 	contextFrame,
 	createClient,
 	questionFrame,
@@ -210,6 +214,13 @@ async function deliver($: $, chat: Chat, message: Message): Promise<void> {
 	if (!chat.loop || (await $.session.id()) !== chat.session)
 		return retryLater();
 	await keep($, chat, message);
+	// The answer to a question back: the message it was asked on is owed again.
+	const question = closesExchange(message)
+		? undefined
+		: message.kind === "final_answer"
+			? await owedIn($, chat, message)
+			: undefined;
+	if (question) return answerTurn($, chat, message, question, retryLater);
 	if (message.kind === "final_answer" || message.kind === "work_result") {
 		const entered = await $.prompt.submit({
 			text: replyFrame(message, TOOLS),
@@ -221,19 +232,62 @@ async function deliver($: $, chat: Chat, message: Message): Promise<void> {
 			$,
 			message.kind === "work_result"
 				? `${message.sender.name} sent the result of your work request #${message.exchange}`
-				: `${message.sender.name} answered your question #${message.exchange}`,
+				: closesExchange(message)
+					? `${message.sender.name} answered your question #${message.exchange}`
+					: `${message.sender.name} answered your question back #${message.reply_to}`,
 		);
 		return;
 	}
-	// `turn.start` recognises the turn, closes the gate on it and reports the
-	// delivery; `turn.complete` of that same turn ends the wait.
+	await answerTurn($, chat, message, message, retryLater);
+}
+
+/**
+ * A turn that answers `question`, started by `message`: the question itself,
+ * or the answer to a question back this chat asked on it. `turn.start`
+ * recognises the turn, closes the gate on it and reports `message` delivered;
+ * `turn.complete` of that same turn ends the wait.
+ */
+async function answerTurn(
+	$: $,
+	chat: Chat,
+	message: Message,
+	question: Message,
+	retryLater: () => void,
+): Promise<void> {
 	const ended = new Promise<void>((resolve) => {
-		chat.answering = { message, end: resolve };
+		chat.answering = { message: question, framed: message.seq, end: resolve };
 	});
+	const mode = modeIn(chat, message.topic.id);
 	const entered = await $.prompt.submit({
-		text: questionFrame(message, modeIn(chat, message.topic.id), TOOLS),
+		text:
+			message === question
+				? questionFrame(message, mode, TOOLS)
+				: answeredBackFrame(message, question, mode, TOOLS),
 	});
-	if (entered.drop === undefined) await ended;
-	else retryLater();
+	if (entered.drop === undefined) {
+		if (message !== question)
+			void announce(
+				$,
+				`${message.sender.name} answered your question back #${message.reply_to}`,
+			);
+		await ended;
+	} else retryLater();
 	chat.answering = undefined;
+}
+
+/** The message of `message`'s exchange that this person owes now, read again from the server when the directory lacks it. */
+async function owedIn(
+	$: $,
+	chat: Chat,
+	message: Message,
+): Promise<Message | undefined> {
+	const find = () =>
+		chat.directory?.owed.find(
+			(one) =>
+				one.topic.id === message.topic.id &&
+				(one.exchange ?? one.seq) === message.exchange,
+		);
+	if (find()) return find();
+	await refresh($, chat).catch(() => {});
+	return find();
 }

@@ -98,8 +98,14 @@ function topicServer(
 		if (path === `${TOPIC_PATH}/messages`) {
 			const before = Number(query.get("before") ?? Infinity);
 			const limit = Number(query.get("limit") ?? 30);
+			const exchange = query.get("exchange");
 			const page = messages
 				.filter((one) => one.seq < before)
+				.filter(
+					(one) =>
+						exchange === null ||
+						(one.exchange !== null && one.exchange === Number(exchange)),
+				)
 				.sort((a, b) => b.seq - a.seq)
 				.slice(0, limit)
 				.reverse();
@@ -157,7 +163,7 @@ const note = said(3, {
 	exchange: null,
 	text: "Release moved to Friday.",
 });
-// Alice asked Bob (4); he asked back (5); she answered herself (6); he closed it (7).
+// Alice asked Bob (4); he asked back (5); she answered that herself (6); his answer to 4 closed it (7).
 const region = said(4, {
 	sender: ALICE,
 	addressee: BOB,
@@ -167,11 +173,11 @@ const back = reply(region, 5, "answer_question", {
 	by: "person",
 	text: "For which customer?",
 });
-const again = reply(back, 6, "answer_question", {
+const again = reply(back, 6, "final_answer", {
 	by: "person",
 	text: "ACME.",
 });
-const closed = reply(again, 7, "final_answer", { text: "eu-west." });
+const closed = reply(region, 7, "final_answer", { text: "eu-west." });
 const between = said(8, {
 	sender: CAROL,
 	addressee: BOB,
@@ -275,7 +281,7 @@ test(
 		expect(lines).toContain("Your agent to Bob (#4) · 14 Dec 10:04 UTC");
 		expect(lines).toContain("To Bob, who asked (#10): Is the invoice sent?");
 		expect(lines).toContain("Question back from Bob (#5) · 14 Dec 10:05 UTC");
-		expect(lines).toContain("Question back from you (#6) · 14 Dec 10:06 UTC");
+		expect(lines).toContain("Answer to #5 from you (#6) · 14 Dec 10:06 UTC");
 		expect(lines).toContain("Answer from Bob's agent (#7) · 14 Dec 10:07 UTC");
 		// The answer Alice's agent sent by itself is in the history, said as hers.
 		expect(lines).toContain("Answer from your agent (#2) · 14 Dec 10:02 UTC");
@@ -316,7 +322,7 @@ test(
 			"Note",
 			"Question",
 			"Question back",
-			"Question back",
+			"Answer",
 			"Answer",
 			"Question",
 			"Work request",
@@ -339,24 +345,28 @@ test(
 	async ($, on) => {
 		const server = world(on);
 		session(on);
-		// Bob asked (1), Alice's agent asked back (2), 30 notes (3 to 32), then Bob's final answer (33).
+		// Bob asked (1), Alice's agent asked back (2), Bob answered that (3), 30
+		// notes (4 to 33), then Alice's agent answered the question (34).
 		const asked = said(1, { text: "Is the export ready?" });
 		const asksBack = reply(asked, 2, "answer_question", {
 			text: "Which format?",
 		});
+		const answered = reply(asksBack, 3, "final_answer", {
+			text: "CSV, thanks.",
+		});
 		const notes = Array.from({ length: 30 }, (_, n) =>
-			said(n + 3, {
+			said(n + 4, {
 				kind: "note",
 				addressee: null,
 				exchange: null,
-				created_at: at(3),
+				created_at: at(4),
 			}),
 		);
-		const answered = reply(asksBack, 33, "final_answer", {
-			text: "CSV, thanks.",
+		const closing = reply(asked, 34, "final_answer", {
+			text: "Yes, as CSV.",
 			created_at: at(40),
 		});
-		topicServer(server, [asked, asksBack, ...notes, answered]);
+		topicServer(server, [asked, asksBack, answered, ...notes, closing]);
 		await $.session.start(START);
 		await server.clock.settle();
 		const pane = await $.ui.mount(PANE);
@@ -368,30 +378,27 @@ test(
 			server
 				.sent("GET", `${TOPIC_PATH}/messages`)
 				.map((call) => call.path.slice(`${TOPIC_PATH}/messages`.length));
-		// The newest page (4 to 33), then 33's question back and the question it answers.
-		expect(reads()).toEqual([
-			"?limit=30",
-			"?before=3&limit=1",
-			"?before=2&limit=1",
-		]);
+		// The newest page (5 to 34), then 34's exchange whole: 34 answers 1, past 2 and 3.
+		expect(reads()).toEqual(["?limit=30", "?exchange=1&limit=100"]);
 		for (const text of [
 			"Is the export ready?",
 			"Which format?",
 			"CSV, thanks.",
+			"Yes, as CSV.",
 		])
 			expect(await shows(pane, text)).toBe(true);
-		expect(await dims(pane)).toContain("32 messages read, #1 to #33.");
+		expect(await dims(pane)).toContain("33 messages read, #1 to #34.");
 
-		// In order, only the page read: 1 and 2 stand in their exchange, not before 4.
+		// In order, only the page read: 1 to 3 stand in their exchange, not before 5.
 		await pane.press({ key: "history-view" });
-		expect(await dims(pane)).toContain("30 messages read, #4 to #33.");
+		expect(await dims(pane)).toContain("30 messages read, #5 to #34.");
 		expect(await shows(pane, "Is the export ready?")).toBe(false);
 
 		await pane.press({ key: "history-older" });
 		await server.clock.settle();
-		expect(reads().at(-1)).toBe("?limit=30&before=4");
+		expect(reads().at(-1)).toBe("?limit=30&before=5");
 		const lines = await dims(pane);
-		expect(lines).toContain("33 messages read, #1 to #33.");
+		expect(lines).toContain("34 messages read, #1 to #34.");
 		expect(lines).toContain("From the topic's first message.");
 		expect(await shows(pane, "Is the export ready?")).toBe(true);
 	},
