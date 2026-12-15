@@ -7,7 +7,7 @@ import {
 import type { Hono } from "hono";
 import type { Sql } from "./db.ts";
 import { body, type Env, type Server } from "./http.ts";
-import { messageColumns, toMessage } from "./rows.ts";
+import { awaitsReply, messageColumns, toMessage } from "./rows.ts";
 import { renewClaims } from "./tasks.ts";
 
 /** Context lines in one answer, as the largest page of the history; the rest follows at the next call. */
@@ -40,7 +40,7 @@ async function read(
 			where m.addressee_id = ${me} and m.delivered_at is null
 				and exists (select 1 from topic_members tm where tm.topic_id = m.topic_id and tm.user_id = ${me})
 				and (m.kind not in ('question', 'answer_question')
-					or not exists (select 1 from messages r where r.reply_to = m.seq))
+					or ${awaitsReply(sql)})
 				and case when m.reply_to is null
 					then m.kind = 'question' and m.topic_id in (select topic_id from bound)
 					else exists (select 1 from messages p where p.seq = m.reply_to

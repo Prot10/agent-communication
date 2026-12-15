@@ -149,32 +149,63 @@ test("a reply goes to the asker and closes or continues the exchange", async () 
 		[counter.addressee?.id, counter.exchange, counter.reply_to],
 		[t.alice.id, question.seq, question.seq],
 	);
+	// The question waits while the question back asked on it waits.
 	assert.deepEqual(
 		await refusal(t.bob, {
 			kind: "final_answer",
 			reply_to: question.seq,
 			text: "Again",
 		}),
-		[409, "already_replied"],
+		[409, "question_back_open"],
 	);
 
-	const final = await sent(t.alice, {
+	// Alice's final answer answers the question back only (issue 51).
+	const back = await sent(t.alice, {
 		kind: "final_answer",
 		reply_to: counter.seq,
 		text: "Card.",
 	});
 	assert.deepEqual(
-		[final.addressee?.id, final.exchange],
+		[back.addressee?.id, back.exchange],
 		[t.bob.id, question.seq],
+	);
+	assert.deepEqual(
+		await refusal(t.alice, {
+			kind: "final_answer",
+			reply_to: counter.seq,
+			text: "Card, again.",
+		}),
+		[409, "already_replied"],
 	);
 	assert.deepEqual(
 		await refusal(t.bob, {
 			kind: "final_answer",
-			reply_to: final.seq,
+			reply_to: back.seq,
 			text: "Thanks",
 		}),
 		[409, "wrong_reply_kind"],
 	);
+
+	// Bob then answers the question, in the same exchange; that closes it.
+	const final = await sent(t.bob, {
+		kind: "final_answer",
+		reply_to: question.seq,
+		text: "By card, within five days.",
+	});
+	assert.deepEqual(
+		[final.addressee?.id, final.exchange, final.reply_to],
+		[t.alice.id, question.seq, question.seq],
+	);
+	for (const kind of ["final_answer", "answer_question"]) {
+		assert.deepEqual(
+			await refusal(t.bob, {
+				kind,
+				reply_to: question.seq,
+				text: "Again",
+			}),
+			[409, "already_replied"],
+		);
+	}
 	const note = await sent(t.carol, { kind: "note", text: "Deploy at five." });
 	assert.deepEqual([note.addressee, note.exchange], [null, null]);
 	assert.deepEqual(
@@ -210,6 +241,88 @@ test("an exchange takes at most three answers with a question, from both sides",
 		reply_to: last.seq,
 		text: "That is all.",
 	});
+});
+
+test("questions back nest both ways; each is answered before the one it was asked on, and only the answer to the opening closes", async () => {
+	const owes = async (who: Signed, exchange: number) =>
+		(await directory(who)).owed
+			.filter((one) => (one.exchange ?? one.seq) === exchange)
+			.map((one) => one.seq);
+	const awaits = async (who: Signed, exchange: number) =>
+		(await directory(who)).awaited
+			.filter((one) => (one.exchange ?? one.seq) === exchange)
+			.map((one) => one.seq);
+	const reply = (
+		from: Signed,
+		to: Message,
+		kind: "final_answer" | "answer_question",
+	) => sent(from, { kind, reply_to: to.seq, text: `${kind} to #${to.seq}` });
+
+	const question = await ask(t.alice, t.bob, "Which port?");
+	const x = question.seq;
+	// Bob asks back; Alice asks back on Bob's question back.
+	const bobBack = await reply(t.bob, question, "answer_question");
+	const aliceBack = await reply(t.alice, bobBack, "answer_question");
+	assert.deepEqual(
+		[await owes(t.bob, x), await owes(t.alice, x)],
+		[[aliceBack.seq], []],
+	);
+	assert.deepEqual(await awaits(t.alice, x), [aliceBack.seq]);
+	assert.deepEqual(
+		await refusal(t.alice, {
+			kind: "final_answer",
+			reply_to: bobBack.seq,
+			text: "Too soon",
+		}),
+		[409, "question_back_open"],
+	);
+	// Bob answers Alice's, Alice answers Bob's: the question is Bob's to answer again.
+	await reply(t.bob, aliceBack, "final_answer");
+	assert.deepEqual(await owes(t.alice, x), [bobBack.seq]);
+	await reply(t.alice, bobBack, "final_answer");
+	assert.deepEqual(
+		[await owes(t.bob, x), await owes(t.alice, x), await awaits(t.alice, x)],
+		[[x], [], [x]],
+	);
+	// A second round on the same question takes the third and last question back.
+	const again = await reply(t.bob, question, "answer_question");
+	assert.deepEqual(
+		await refusal(t.alice, {
+			kind: "answer_question",
+			reply_to: again.seq,
+			text: "And you?",
+		}),
+		[409, "question_cap"],
+	);
+	await reply(t.alice, again, "final_answer");
+	assert.deepEqual(
+		await refusal(t.bob, {
+			kind: "answer_question",
+			reply_to: x,
+			text: "One more?",
+		}),
+		[409, "question_cap"],
+	);
+	const final = await reply(t.bob, question, "final_answer");
+	assert.deepEqual([await owes(t.bob, x), await awaits(t.alice, x)], [[], []]);
+	const { messages } = (
+		await t.alice.call("GET", `/v1/topics/${t.topic}/messages?limit=10`)
+	).body as { messages: Message[] };
+	const exchange = messages.filter((one) => one.exchange === x);
+	assert.deepEqual(
+		exchange.map((one) => [one.kind, one.sender.name, one.reply_to]),
+		[
+			["question", "Alice", null],
+			["answer_question", "Bob", x],
+			["answer_question", "Alice", bobBack.seq],
+			["final_answer", "Bob", aliceBack.seq],
+			["final_answer", "Alice", bobBack.seq],
+			["answer_question", "Bob", x],
+			["final_answer", "Alice", again.seq],
+			["final_answer", "Bob", x],
+		],
+	);
+	assert.equal(exchange.at(-1)?.seq, final.seq);
 });
 
 test("the directory lists what a person owes and awaits, until it is answered", async () => {

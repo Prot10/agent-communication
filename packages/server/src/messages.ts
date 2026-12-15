@@ -114,7 +114,11 @@ async function routeReply(
 	>`
 		select m.kind, m.addressee_id, m.sender_id, m.work_state,
 			coalesce(m.exchange, m.seq) as exchange,
-			exists (select 1 from messages r where r.reply_to = m.seq) as has_reply,
+			exists (select 1 from messages r where r.reply_to = m.seq
+				and r.kind in ('final_answer', 'work_result')) as is_settled,
+			(select r.seq from messages r where r.reply_to = m.seq and r.kind = 'answer_question'
+				and not exists (select 1 from messages f where f.reply_to = r.seq and f.kind = 'final_answer')
+			) as open_question_back,
 			(select count(*)::int from messages x
 				where x.exchange = coalesce(m.exchange, m.seq) and x.kind = 'answer_question') as counter_questions
 		from messages m where m.seq = ${request.reply_to} and m.topic_id = ${topicId}

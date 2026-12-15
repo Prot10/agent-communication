@@ -8,7 +8,8 @@ const parent = (kind: MessageKind, more: Partial<Parent> = {}): Parent => ({
 	kind,
 	addressee_id: ME,
 	work_state: kind === "work_request" ? "working" : null,
-	has_reply: false,
+	is_settled: false,
+	open_question_back: null,
 	counter_questions: 0,
 	...more,
 });
@@ -53,9 +54,20 @@ test("only the addressee replies, and once", () => {
 		"not_addressee",
 	);
 	assert.equal(
-		code("final_answer", parent("question", { has_reply: true })),
+		code("final_answer", parent("question", { is_settled: true })),
 		"already_replied",
 	);
+});
+
+test("a message asked back on takes its next reply once the question back is answered", () => {
+	const waiting = parent("question", { open_question_back: 7 });
+	assert.equal(code("final_answer", waiting), "question_back_open");
+	assert.equal(code("answer_question", waiting), "question_back_open");
+	assert.match(
+		refuseReply("final_answer", waiting, ME, 3)?.message ?? "",
+		/#7/,
+	);
+	assert.equal(code("final_answer", parent("question")), undefined);
 });
 
 test("the cap on answers with a question leaves the final answer open", () => {

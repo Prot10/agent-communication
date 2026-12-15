@@ -142,6 +142,33 @@ test("a question that was answered before its turn started is not served again",
 	assert.deepEqual((await sync(c.bob)).turn, []);
 });
 
+test("the answer to a question back starts a turn in the chat that asked back; the question is not served again", async () => {
+	const c = chats();
+	await settle(c);
+	const question = await sent(c.alice, {
+		kind: "question",
+		to: t.bob.id,
+		text: "Which port?",
+	});
+	await sync(c.bob, { delivered: [question.seq] });
+	const back = await sent(c.bob, {
+		kind: "answer_question",
+		reply_to: question.seq,
+		text: "Staging or production?",
+	});
+	assert.deepEqual(texts((await sync(c.alice)).turn), [
+		"Staging or production?",
+	]);
+	await sync(c.alice, { delivered: [back.seq] });
+	await sent(c.alice, {
+		kind: "final_answer",
+		reply_to: back.seq,
+		text: "Staging.",
+	});
+	assert.deepEqual(texts((await sync(c.bob)).turn), ["Staging."]);
+	assert.deepEqual(texts((await sync(c.alice)).turn), []);
+});
+
 test("a held call answers as soon as something arrives, and at the end of the hold otherwise", async () => {
 	const c = chats();
 	await settle(c);
