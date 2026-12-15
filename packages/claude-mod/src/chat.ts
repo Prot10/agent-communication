@@ -61,10 +61,12 @@ export type Chat = {
 	};
 	/** A loop is being started. */
 	isConnecting?: boolean;
-	/** A linking under way: what the person types, and where. */
-	link?: { userCode: string; url: string };
+	/** A linking under way: what the person types, where, and for how many minutes the code holds. */
+	link?: { userCode: string; url: string; minutes: number };
 	/** A link flow is running, from the press to its end, the code not yet shown included. */
 	isLinking?: boolean;
+	/** How the last link flow ended without a link: its code expired, the server refused it, or it failed otherwise (the sentence is `problem`). Cleared by the next press. */
+	linkEnd?: "expired" | "refused" | "failed";
 	/** The last failure, shown in the panel until something works again. */
 	problem?: string;
 };

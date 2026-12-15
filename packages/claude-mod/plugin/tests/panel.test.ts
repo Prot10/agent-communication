@@ -878,19 +878,42 @@ test(
 				new RegExp(`^AgentLane · type the code BCDF-GHJK at ${SERVER}/link$`),
 			),
 		).toBe(true);
+		expect((await band.find({ type: "Link" }))?.props.href).toBe(
+			`${SERVER}/link`,
+		);
 		expect((await texts(pane, "size", "title")).map((t) => t.text)).toEqual([
 			"Link this machine",
 			"BCDF-GHJK",
 		]);
+		// The wait stands under the title, then the three steps in order.
+		expect((await pane.find({ type: "Progress" }))?.props.label).toBe(
+			"Waiting for you to finish on the page",
+		);
+		expect(
+			(await texts(pane, "weight", "semibold"))
+				.map((t) => t.text)
+				.filter((text) => text !== "Link this machine"),
+		).toEqual([
+			"Open the link page",
+			"Type this code there, with your email address",
+			"Type the sign-in code mailed to you",
+		]);
+		expect((await texts(pane, "weight", "bold")).map((t) => t.text)).toEqual([
+			"1. ",
+			"2. ",
+			"BCDF-GHJK",
+			"3. ",
+		]);
 		expect((await pane.find({ type: "Link" }))?.props.href).toBe(
 			`${SERVER}/link`,
 		);
-		expect((await pane.find({ type: "Progress" }))?.props.label).toBe(
-			"Waiting for your approval",
-		);
+		expect(await shows(pane, "The code holds for 10 minutes.")).toBe(true);
 
+		await pane.press({ key: "copy-address" });
+		expect(copies).toEqual([{ text: `${SERVER}/link`, surface: "terminal" }]);
+		expect(server.toasts.at(-1)).toBe("Address copied");
 		await pane.press({ key: "copy-code" });
-		expect(copies).toEqual([{ text: "BCDF-GHJK", surface: "terminal" }]);
+		expect(copies.at(-1)).toEqual({ text: "BCDF-GHJK", surface: "terminal" });
 		expect(server.toasts.at(-1)).toBe("Code copied");
 		isCopied = false;
 		await pane.press({ key: "copy-code" });
@@ -905,6 +928,7 @@ test(
 		await server.clock.settle();
 		expect(server.sent("GET", "/v1/directory")[0]?.token).toBe("agl_new");
 		expect(await shows(pane, "Nothing waits on you.")).toBe(true);
+		expect(server.toasts.at(-1)).toBe("This machine is linked.");
 
 		await pane.press({ key: "tab-account" });
 		await pane.press({ key: "unlink" });
@@ -978,18 +1002,23 @@ test(
 		await server.clock.settle();
 		expect(server.sent("POST", "/v1/device/start")).toHaveLength(1);
 		expect((await pane.find({ type: "Progress" }))?.props.label).toBe(
-			"Waiting for your approval",
+			"Waiting for you to finish on the page",
 		);
 
-		// The server stops mid-flow: its sentence replaces the code.
+		// The server stops mid-flow: its sentence replaces the code, in the pane and the band, with a retry.
 		poll = "down";
 		await server.clock.advance(5000);
 		await server.clock.settle();
-		expect(await shows(pane, "Not linked yet")).toBe(true);
+		expect(await shows(pane, "Linking stopped")).toBe(true);
 		expect((await said(pane, DOWN.body.message))?.props.color).toBe("error");
-		expect(await shows(band, /^AgentLane · this machine is not linked$/)).toBe(
-			true,
-		);
+		expect((await pane.find({ key: "link" }))?.props.label).toBe("Try again");
+		expect(
+			await shows(
+				band,
+				/^AgentLane · linking stopped: The server is restarting\.$/,
+			),
+		).toBe(true);
+		expect((await band.find({ key: "open" }))?.props.label).toBe("Try again");
 
 		// A new press takes the old sentence away and starts a new flow.
 		poll = "pending";
@@ -1007,6 +1036,108 @@ test(
 		);
 		expect(await pane.find({ key: "link" })).toBeDefined();
 		expect(server.sent("GET", "/v1/directory")).toEqual([]);
+	},
+);
+
+test(
+	"a code that runs out says so with Start again, whether the server or the mod saw it; a lost server stops the flow; the desktop waits on a line of text",
+	OPTIONS,
+	async ($, on) => {
+		const server = world(on, {});
+		session(on);
+		on("process.run", () => ({
+			value: {
+				exitCode: 0,
+				stdout: "alices-mac\n",
+				stderr: "",
+				isStdoutTruncated: false,
+				isStderrTruncated: false,
+			},
+		}));
+		let poll: "pending" | "expired" | "lost" = "pending";
+		server.answer = ({ path }) => {
+			if (path === "/v1/device/start")
+				return {
+					status: 200,
+					body: {
+						device_code: "dc",
+						user_code: "BCDF-GHJK",
+						verification_uri: `${SERVER}/link`,
+						expires_in: 600,
+						interval: 5,
+					},
+				};
+			if (path === "/v1/device/token") {
+				if (poll === "lost") return { deny: "ECONNREFUSED" };
+				return {
+					status: 400,
+					body:
+						poll === "expired"
+							? {
+									error: "expired_token",
+									message: "This linking request has expired. Start again.",
+								}
+							: {
+									error: "authorization_pending",
+									message: "Not approved yet.",
+								},
+				};
+			}
+			return undefined;
+		};
+		await $.session.start(START);
+		await server.clock.settle();
+		const band = await $.ui.mount(BAND);
+		const pane = await $.ui.mount(PANE);
+		const expired = async () => {
+			expect(await shows(pane, "The code expired")).toBe(true);
+			expect((await pane.find({ key: "link" }))?.props.label).toBe(
+				"Start again",
+			);
+			expect(await shows(band, /^AgentLane · the code expired$/)).toBe(true);
+			expect((await band.find({ key: "open" }))?.props.label).toBe(
+				"Start again",
+			);
+		};
+
+		// The server says the request expired.
+		await pane.press({ key: "link" });
+		await server.clock.settle();
+		poll = "expired";
+		await server.clock.advance(5000);
+		await server.clock.settle();
+		await expired();
+
+		// Start again from the band: a new code; left to run out, the mod ends it the same way.
+		poll = "pending";
+		await band.press({ key: "open" });
+		await server.clock.settle();
+		expect(server.sent("POST", "/v1/device/start")).toHaveLength(2);
+		expect(await shows(pane, "BCDF-GHJK")).toBe(true);
+		for (let waited = 0; waited < 600; waited += 5) {
+			await server.clock.advance(5000);
+			await server.clock.settle();
+		}
+		await expired();
+
+		// On the desktop the wait is a line of text: no Progress, whose "running" words would stand beside it.
+		await pane.press({ key: "link" });
+		await server.clock.settle();
+		const desktop = await $.ui.mount({ ...PANE, surface: "desktop" });
+		expect(await desktop.find({ type: "Progress" })).toBeUndefined();
+		expect(await shows(desktop, "Waiting for you to finish on the page…")).toBe(
+			true,
+		);
+		await desktop.unmount();
+
+		// The server cannot be reached: the pane says why, the band stays short.
+		poll = "lost";
+		await server.clock.advance(5000);
+		await server.clock.settle();
+		expect(await shows(pane, "Linking stopped")).toBe(true);
+		expect(await shows(pane, /ECONNREFUSED/)).toBe(true);
+		expect(await shows(band, /^AgentLane · linking stopped$/)).toBe(true);
+		expect((await band.find({ key: "open" }))?.props.label).toBe("Try again");
 	},
 );
 

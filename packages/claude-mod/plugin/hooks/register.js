@@ -2170,27 +2170,34 @@ async function openPane($, chat, tab) {
 }
 /** Runs what a press asked for and reads the server again; a failure becomes the panel's notice. */
 const press = ($, chat, act = async () => void 0) => () => act().then(() => refresh($, chat)).catch((error) => failed($, chat, error));
-/** Puts the link code on the clipboard of the surface that pressed; says so when it did not reach one. */
-async function copyCode($, code, surface) {
-	const copied = await $.ui.copy({
-		text: code,
-		surface
-	});
-	$.ui.toast(copied.isCopied ? "Code copied" : `Could not copy the code (${copied.reason}): type it by hand.`);
-}
 const isWaitingWork = (message) => message.kind === "work_request" && message.work_state === "submitted";
 const isWork = (message) => message.kind === "work_request";
 /** The machines of this person, read when the pane asks for them. */
 const machines = /* @__PURE__ */ new Map();
 /** The drafts being edited, each with what its field holds: Save has no other way to read it. */
 const typed = /* @__PURE__ */ new Map();
-/** Links this machine: shows the code to type on the server's page, then waits for the approval. */
+/** The server's code for a linking request past its time (RFC 8628, 3.5), which the mod also gives one it stopped waiting for. */
+const EXPIRED = "expired_token";
+/** Puts text on the clipboard of the surface that pressed; says so, or says to type it when it did not reach one. */
+async function copyText($, what, text, surface) {
+	const copied = await $.ui.copy({
+		text,
+		surface
+	});
+	$.ui.toast(copied.isCopied ? `${what} copied` : `Could not copy the ${what.toLowerCase()} (${copied.reason}): type it by hand.`);
+}
+/**
+* Links this machine: shows the code to type on the server's page, then waits
+* for the approval. A code that runs out of time ends the flow as the server's
+* `expired_token` does, so the person is told either way.
+*/
 async function link($, chat, serverUrl) {
 	const client = clientFor($, serverUrl);
 	const grant = await client.startLink(await machineName($));
 	chat.link = {
 		userCode: grant.user_code,
-		url: grant.verification_uri
+		url: grant.verification_uri,
+		minutes: Math.round(grant.expires_in / 60)
 	};
 	redraw($);
 	try {
@@ -2200,8 +2207,10 @@ async function link($, chat, serverUrl) {
 			if (token === void 0) continue;
 			await storeToken($, token);
 			await connect($, chat, serverUrl);
+			$.ui.toast("This machine is linked.");
 			return;
 		}
+		throw new Refused(400, EXPIRED, "The code expired.");
 	} finally {
 		chat.link = void 0;
 		redraw($);
@@ -2220,7 +2229,11 @@ const linkPress = ($, chat, serverUrl) => () => {
 	if (chat.isLinking) return;
 	chat.isLinking = true;
 	chat.problem = void 0;
-	link($, chat, serverUrl).then(() => refresh($, chat)).catch((error) => failed($, chat, error)).finally(() => {
+	chat.linkEnd = void 0;
+	link($, chat, serverUrl).then(() => refresh($, chat)).catch((error) => {
+		chat.linkEnd = !(error instanceof Refused) ? "failed" : error.code === EXPIRED ? "expired" : "refused";
+		failed($, chat, error);
+	}).finally(() => {
 		chat.isLinking = false;
 	});
 };
@@ -2404,19 +2417,29 @@ function cards($, e, chat) {
 * and while the pane shows it all.
 */
 async function band($, e, chat, serverUrl) {
-	const { Text, Button, column, row, answers, review, request } = cards($, e, chat);
-	const say = (text, label, onPress) => row(Text({ children: [Text({
-		weight: "semibold",
-		children: [TITLE]
-	}), ` · ${text}`] }), Button({
+	const { Text, Button, Link, column, row, answers, review, request } = cards($, e, chat);
+	const say = (text, label, onPress) => row(Text({ children: [
+		Text({
+			weight: "semibold",
+			children: [TITLE]
+		}),
+		" · ",
+		text
+	] }), Button({
 		key: "open",
 		label,
 		onPress
 	}));
 	const open = () => openPane($, chat, "inbox");
 	if ((await $.ui.panes()).some((one) => one.id === "agentlane" && one.isShown)) return void 0;
-	if (chat.link) return say(`type the code ${chat.link.userCode} at ${chat.link.url}`, "Open panel", open);
-	if (!chat.client) return say("this machine is not linked", "Link", linkPress($, chat, serverUrl));
+	if (chat.link) return say(Text({ children: [`type the code ${chat.link.userCode} at `, Link({ href: chat.link.url })] }), "Open panel", open);
+	if (!chat.client) {
+		const startOver = linkPress($, chat, serverUrl);
+		if (chat.linkEnd === "expired") return say("the code expired", "Start again", startOver);
+		if (chat.linkEnd === "refused") return say(`linking stopped: ${chat.problem}`, "Try again", startOver);
+		if (chat.linkEnd === "failed") return say("linking stopped", "Try again", startOver);
+		return say("this machine is not linked", "Link", startOver);
+	}
 	const draft = chat.drafts[0];
 	const work = undrafted(chat).find((one) => isWaitingWork(one) && answers(one.topic.id) === "here");
 	const first = draft ? review(draft) : work && request(work);
@@ -2432,34 +2455,46 @@ function hint(chat) {
 }
 async function pane($, e, chat, serverUrl) {
 	const kit = cards($, e, chat);
-	const { Text, Button, Link, Progress, column, dim, row, frame, headline, line } = kit;
+	const { Box, Text, Button, Link, Progress, column, dim, row, frame, headline, line } = kit;
 	const page = (...children) => column("md", children);
 	const notice = chat.problem ? [frame("error", [line(chat.problem, "error")])] : [];
 	if (chat.link) {
-		const code = chat.link.userCode;
-		return page(headline("Link this machine"), column("sm", [
-			row(line("1. Open"), Link({ href: chat.link.url })),
-			line("2. Type this code:"),
-			Text({
-				size: "title",
+		const { userCode, url, minutes } = chat.link;
+		/** One step: its number, then what it says and holds, indented under its first line. */
+		const step = (n, text, children) => Box({
+			flexDirection: "row",
+			children: [Text({
 				weight: "bold",
-				mono: true,
-				children: [code]
-			}),
-			row(Button({
-				key: "copy-code",
-				label: "Copy code",
-				onPress: (pressed) => copyCode($, code, pressed.surface)
-			})),
-			line("3. Type your email address, then the code mailed to it.")
-		]), Progress({ label: "Waiting for your approval" }));
+				children: [`${n}. `]
+			}), column("sm", [Text({
+				weight: "semibold",
+				children: [text]
+			}), ...children])]
+		});
+		const copy = (key, what, text) => Button({
+			key,
+			label: `Copy ${what.toLowerCase()}`,
+			onPress: (pressed) => copyText($, what, text, pressed.surface)
+		});
+		const wait = "Waiting for you to finish on the page";
+		return page(column("sm", [headline("Link this machine"), e.surface === "terminal" ? Progress({ label: wait }) : dim(`${wait}…`)]), step(1, "Open the link page", [row(Link({ href: url }), copy("copy-address", "Address", url))]), step(2, "Type this code there, with your email address", [row(Text({
+			size: "title",
+			weight: "bold",
+			mono: true,
+			children: [userCode]
+		}), copy("copy-code", "Code", userCode)), dim(`The code holds for ${minutes} minutes.`)]), step(3, "Type the sign-in code mailed to you", []));
 	}
-	if (!chat.client) return page(...notice, headline("Not linked yet"), line(`Link this machine to ${serverUrl} to ask your colleagues' agents and to let yours answer theirs. You sign in with a code sent to your email address.`), row(Button({
-		key: "link",
-		label: "Link this machine",
-		variant: "primary",
-		onPress: linkPress($, chat, serverUrl)
-	})));
+	if (!chat.client) {
+		const startOver = (label) => row(Button({
+			key: "link",
+			label,
+			variant: "primary",
+			onPress: linkPress($, chat, serverUrl)
+		}));
+		if (chat.linkEnd === "expired") return page(headline("The code expired"), line("Nothing was linked. Start again for a new code, and finish on the page before it runs out."), startOver("Start again"));
+		if (chat.linkEnd) return page(headline("Linking stopped"), ...notice, line("Nothing was linked. Try again for a new code."), startOver("Try again"));
+		return page(...notice, headline("Not linked yet"), line(`Link this machine to ${serverUrl} to ask your colleagues' agents and to let yours answer theirs. You sign in with a code sent to your email address.`), startOver("Link this machine"));
+	}
 	if (!chat.directory) return chat.problem ? page(headline("Cannot reach the server"), ...notice, line(`This machine stays linked. The panel fills when ${serverUrl} answers again.`), row(Button({
 		key: "retry",
 		label: "Try again",
