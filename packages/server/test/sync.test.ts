@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { setTimeout as sleep } from "node:timers/promises";
 import type { Message, SyncResponse } from "@agentlane/protocol";
 import { serve } from "@hono/node-server";
 import { stop } from "../src/stop.ts";
@@ -179,7 +178,8 @@ test("a held call answers as soon as something arrives, and at the end of the ho
 
 	started = Date.now();
 	const held = [sync(c.bob, { hold: 10 }), sync(c.carol, { hold: 10 })];
-	await sleep(200);
+	// Both read and found nothing: the question is news to a held call (issue 63).
+	await until(() => server.hub.idle === 2);
 	await sent(c.alice, { kind: "question", to: t.bob.id, text: "Now?" });
 	const [bob, carol] = await Promise.all(held);
 	assert.ok(
@@ -207,7 +207,7 @@ test("a change of a work request wakes the other side to read the directory agai
 	});
 	await settle(c);
 	const bobWaits = sync(c.bob, { hold: 10 });
-	await sleep(200);
+	await until(() => server.hub.idle === 1);
 	const work = await sent(c.alice, {
 		kind: "work_request",
 		to: t.bob.id,
@@ -221,7 +221,7 @@ test("a change of a work request wakes the other side to read the directory agai
 	]);
 
 	const aliceWaits = sync(c.alice, { hold: 10 });
-	await sleep(200);
+	await until(() => server.hub.idle === 1);
 	await t.bob.call("POST", `/v1/work-requests/${work.seq}/accept`);
 	assert.equal((await aliceWaits).refresh, true);
 });
@@ -239,7 +239,7 @@ test("a new binding starts at the head and takes what still waits", async () => 
 	const fresh: Chat = { who: t.bob, session: "bob-new" };
 	assert.deepEqual(texts((await sync(c.bob)).turn), ["Undelivered?"]);
 	const waiting = sync(c.bob, { hold: 10 });
-	await sleep(200);
+	await until(() => server.hub.idle === 1);
 	await t.bob.call("PUT", `/v1/topics/${t.topic}/binding`, {
 		session: "bob-new",
 	});
@@ -340,7 +340,7 @@ test("a second copy of the server on the same database wakes the first one's cal
 	try {
 		const started = Date.now();
 		const held = sync(c.bob, { hold: 10 });
-		await sleep(200);
+		await until(() => server.hub.idle === 1);
 		const posted = await second.as(t.alice.token)(
 			"POST",
 			`/v1/topics/${t.topic}/messages`,
@@ -364,7 +364,7 @@ test("when the listening connection is lost, a held call still gets what arrived
 	await settle(c);
 	const started = Date.now();
 	const held = sync(c.bob, { hold: 20 });
-	await sleep(200);
+	await until(() => server.hub.idle === 1);
 	const killed = await server.sql`
 		select pg_terminate_backend(pid) from pg_stat_activity
 		where datname = current_database() and query ilike 'listen %' and pid <> pg_backend_pid()`;
