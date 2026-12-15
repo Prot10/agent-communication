@@ -193,6 +193,14 @@ export const Message = z.object({
 	/** The question or work request the exchange started with. */
 	exchange: Seq.nullable(),
 	work_state: WorkState.nullable(),
+	/**
+	 * When the work request reached `work_state`, as A2A's
+	 * `TaskStatus.timestamp`: sent, accepted, declined, cancelled, its result
+	 * sent; input-required since the question that made it so. Null on other
+	 * kinds, and on a request accepted, declined or cancelled before the
+	 * server kept the time.
+	 */
+	work_state_at: z.iso.datetime().nullable(),
 	/** On a question asked while doing a work request: that request. */
 	work_ref: Seq.nullable(),
 	text: z.string(),
@@ -258,6 +266,10 @@ export const Task = z.object({
 	/** Until when the claim holds unless its chat renews it. */
 	lease_until: z.iso.datetime().nullable(),
 	created_at: z.iso.datetime(),
+	/** When it was marked done or cancelled; null while open or held. */
+	closed_at: z.iso.datetime().nullable(),
+	/** Who marked it done or cancelled it; null while open, and on a task done before the server kept it. */
+	closed_by: Ref.nullable(),
 });
 export type Task = z.infer<typeof Task>;
 

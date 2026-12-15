@@ -109,10 +109,10 @@ export function taskRoutes(app: Hono<Env>, { sql }: Server): void {
 			update tasks k set status = 'open', claimed_by = null, claim_session = null, lease_until = null
 			where k.id = ${id} and k.status = 'claimed' and k.claimed_by = ${me} returning 1`,
 		done: (id, me) => sql`
-			update tasks k set status = 'done', closed_at = now(), claimed_by = null, claim_session = null, lease_until = null
+			update tasks k set status = 'done', closed_at = now(), closed_by = ${me}, claimed_by = null, claim_session = null, lease_until = null
 			where k.id = ${id} and k.status = 'claimed' and k.claimed_by = ${me} returning 1`,
 		cancel: (id, me) => sql`
-			update tasks k set status = 'cancelled', closed_at = now(), claimed_by = null, claim_session = null, lease_until = null
+			update tasks k set status = 'cancelled', closed_at = now(), closed_by = ${me}, claimed_by = null, claim_session = null, lease_until = null
 			where k.id = ${id} and k.created_by = ${me}
 				and (${free} or (k.status = 'claimed' and k.claimed_by = ${me})) returning 1`,
 	};

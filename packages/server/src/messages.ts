@@ -128,7 +128,7 @@ async function routeReply(
 	const verdict = refuseReply(request.kind, parent, me, maxCounterQuestions);
 	if (verdict) throw new Refusal(verdict.status, verdict.code, verdict.message);
 	if (request.kind === "work_result") {
-		await tx`update messages set work_state = ${request.outcome} where seq = ${request.reply_to}`;
+		await tx`update messages set work_state = ${request.outcome}, work_state_at = now() where seq = ${request.reply_to}`;
 	}
 	return {
 		addressee: parent.sender_id,
@@ -160,10 +160,11 @@ export function messageRoutes(app: Hono<Env>, { sql, config }: Server): void {
 							);
 
 			const [{ seq }] = await tx<[{ seq: number }]>`
-				insert into messages (topic_id, sender_id, by, session, kind, addressee_id, reply_to, exchange, work_state, work_ref, text)
+				insert into messages (topic_id, sender_id, by, session, kind, addressee_id, reply_to, exchange, work_state, work_state_at, work_ref, text)
 				values (${topicId}, ${me}, ${request.by}, ${request.session}, ${request.kind}, ${addressee},
 					${"reply_to" in request ? request.reply_to : null}, ${exchange},
-					${request.kind === "work_request" ? "submitted" : null}, ${workRef}, ${request.text})
+					${request.kind === "work_request" ? "submitted" : null},
+					${request.kind === "work_request" ? tx`now()` : null}, ${workRef}, ${request.text})
 				returning seq`;
 			await wake(tx, topicId, addressee);
 
@@ -233,7 +234,7 @@ export function messageRoutes(app: Hono<Env>, { sql, config }: Server): void {
 						`This work request is ${request.work_state}.`,
 					);
 				}
-				await tx`update messages set work_state = ${step.to} where seq = ${seq}`;
+				await tx`update messages set work_state = ${step.to}, work_state_at = now() where seq = ${seq}`;
 				// The other side's panel reads the new state at its next sync.
 				await wake(
 					tx,
