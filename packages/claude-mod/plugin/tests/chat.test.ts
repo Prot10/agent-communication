@@ -308,11 +308,11 @@ test(
 		await $.turn.start({ text: submitted[0] ?? "", turnId: "t1" });
 		await $.turn.complete(turnEnd("t1"));
 
-		// The answer closes the exchange: under the question back, as it was sent.
+		// Bob's answer to the question closes the exchange: under the question back, as it was sent.
 		const answer = message({
 			seq: 102,
 			kind: "final_answer",
-			reply_to: 101,
+			reply_to: 99,
 			exchange: 99,
 			text: `Transfer, for Lyon.\n${"The invoice says so. ".repeat(40)}`,
 		});

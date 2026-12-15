@@ -9,6 +9,7 @@ import type {
 	Task,
 	WorkState,
 } from "@agentlane/protocol";
+import { closesExchange } from "./frames.ts";
 
 /** Where an exchange stands for the person reading. */
 export type ExchangeState = "waits_on_me" | "i_wait" | "open" | "settled";
@@ -45,7 +46,7 @@ export type TopicView = {
 	openTasks: Task[];
 	/** The loaded messages, oldest first. */
 	timeline: Message[];
-	/** Messages a loaded reply names that are not loaded: fetch them to show its exchange whole. */
+	/** Exchanges a loaded reply belongs to whose opening is not loaded: fetch each whole (`history` with `exchange`). */
 	missing: number[];
 };
 
@@ -60,7 +61,14 @@ const ENDED: readonly WorkState[] = [
 const newestFirst = <T extends { at: string }>(items: T[]) =>
 	items.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
 
-/** Every exchange in `messages` whose opening is loaded; seqs a loaded reply names but which are not loaded go to `missing`. */
+/**
+ * Every exchange in `messages` whose opening is loaded. An exchange with
+ * replies loaded and no opening goes to `missing`, to be fetched whole: a
+ * reply names the message it answers, not always the one before it (a final
+ * answer names the question, past the questions back; issue 51), so the
+ * chain of replies cannot be followed back. Pages are read newest first and
+ * in a row, so an exchange whose opening is loaded is whole.
+ */
 export function exchanges(
 	messages: Message[],
 	me: string,
@@ -76,19 +84,12 @@ export function exchanges(
 	const missing = new Set<number>();
 	const found: Exchange[] = [];
 	for (const [seq, group] of groups) {
-		// The oldest loaded reply names the message before it; follow the chain to the opening.
-		const first = group[0] as Message;
-		if (first.reply_to !== null && !bySeq.has(first.reply_to))
-			missing.add(first.reply_to);
 		const opening = bySeq.get(seq);
 		if (!opening) {
 			missing.add(seq);
 			continue;
 		}
-		const closing = group.find(
-			(message) =>
-				message.kind === "final_answer" || message.kind === "work_result",
-		);
+		const closing = group.find(closesExchange);
 		const last = group[group.length - 1] as Message;
 		const isOver =
 			closing !== undefined ||

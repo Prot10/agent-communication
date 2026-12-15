@@ -513,7 +513,7 @@ export const ANSWERING: ToolSpec[] = [
 	{
 		name: "reply",
 		description:
-			'Reply to a message a colleague\'s agent addressed to your user (AgentLane). kind "final" answers and closes the exchange; kind "question" asks the sender one thing you need before you can answer; kind "work_result" ends an accepted work request, with outcome "completed" or "failed". One reply per message. In a topic in review mode the reply is drafted and your user sends it.',
+			'Reply to a message a colleague\'s agent addressed to your user (AgentLane). kind "final" answers the message: the answer to the question that opened the exchange closes it, the answer to a question back goes to the colleague who asked it, who then answers their original question in the same exchange; kind "question" asks the sender one thing you need before you can answer, and once it is answered you reply to the same message; kind "work_result" ends an accepted work request, with outcome "completed" or "failed". A message takes one final answer. In a topic in review mode the reply is drafted and your user sends it.',
 		inputSchema: {
 			type: "object",
 			properties: {

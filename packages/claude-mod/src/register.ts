@@ -64,10 +64,10 @@ export function register(on: On, options: PluginOptions) {
 		else if ((await gateOf($)) !== null) await openGate($);
 		// Past this point nothing may close the gate on the person's own turn.
 		const chat = await awake($).catch(() => undefined);
-		// Only the question this chat was handed counts as delivered here.
+		// Only the message this chat was handed counts as delivered here.
 		if (chat?.answering && chat.answering.message.seq === seq) {
 			chat.answering.turnId = e.turnId;
-			chat.loop?.delivered(seq);
+			chat.loop?.delivered(chat.answering.framed);
 		}
 		// A work request the person accepted reaches the chat here, not through
 		// the sync loop: kept, so the card of its result still shows it.

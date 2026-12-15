@@ -102,7 +102,9 @@ test(
 			cursor: 14,
 			refresh: false,
 			context: [],
-			turn: [message({ seq: 14, kind: "final_answer", exchange: 9 })],
+			turn: [
+				message({ seq: 14, kind: "final_answer", reply_to: 9, exchange: 9 }),
+			],
 		});
 		await server.clock.settle();
 		expect(submitted.length).toBe(1);
@@ -111,6 +113,75 @@ test(
 		expect(submitted[1]).toMatch(
 			/^AgentLane message #14 · final answer from Bob's agent to your question #9/,
 		);
+	},
+);
+
+test(
+	"the answer to a question back this chat asked starts a read-only turn that answers the question it was asked on",
+	OPTIONS,
+	async ($, on) => {
+		// Bob asked Alice #12; her agent asked back (#13); Bob's agent answers it (#14).
+		const question = message({ seq: 12, text: "Which port?" });
+		const answer = message({
+			seq: 14,
+			kind: "final_answer",
+			reply_to: 13,
+			exchange: 12,
+			text: "Staging.",
+		});
+		const server = world(on);
+		const submitted = session(on);
+		on("tool.check", () => ({ decision: "allow" }));
+		server.directory = directory({ mode: "automatic", owed: [question] });
+		server.syncs.push({
+			cursor: 14,
+			refresh: false,
+			context: [],
+			turn: [answer],
+		});
+		await $.session.start(START);
+		await server.clock.settle();
+		expect(submitted.length).toBe(1);
+		expect(submitted[0]).toMatch(
+			/^AgentLane message #14 · answer to your question back #13 on question #12, from Bob's agent/,
+		);
+		expect(submitted[0]).toMatch(/The exchange is still open/);
+		expect(submitted[0]).toMatch(/with to_message 12: kind "final"/);
+		expect(server.toasts).toEqual(["Bob answered your question back #13"]);
+
+		// The turn answers #12, read-only; the answer that started it is reported delivered.
+		await $.turn.start({ text: submitted[0] ?? "", turnId: "t1" });
+		server.sync({ cursor: 14, refresh: false, context: [], turn: [] });
+		await server.clock.settle();
+		expect(server.sent("POST", "/v1/sync").at(-1)?.body).toEqual({
+			session: CHAT,
+			since: 14,
+			delivered: [14],
+		});
+		expect(
+			(await $.tool.check({ tool: "Bash", input: { command: "ls" } })).decision,
+		).toBe("deny");
+		const wrong = await $.tool.call(
+			call("reply", { to_message: 14, kind: "final", text: "Thanks." }),
+		);
+		expect(wrong.deny).toMatch(/answers message #12 only/);
+		const sent = await $.tool.call(
+			call("reply", { to_message: 12, kind: "final", text: "8443." }),
+		);
+		expect(sent.result).toBe("Sent to Bob.");
+		expect(server.sent("POST", "/v1/topics").map((one) => one.body)).toEqual([
+			{
+				kind: "final_answer",
+				reply_to: 12,
+				text: "8443.",
+				by: "agent",
+				session: CHAT,
+			},
+		]);
+		await $.turn.complete(turnEnd("t1"));
+		expect(
+			(await $.tool.check({ tool: "Bash", input: { command: "ls" } })).decision,
+		).toBe("allow");
 	},
 );
 
