@@ -281,7 +281,7 @@ function exchanges(messages, me) {
 			messages: group,
 			...closing ? { closing } : {},
 			state: isOver ? "settled" : last.addressee?.id === me ? "waits_on_me" : last.sender.id === me ? "i_wait" : "open",
-			at: last.created_at
+			at: opening.work_state_at && opening.work_state_at > last.created_at ? opening.work_state_at : last.created_at
 		});
 	}
 	return {
@@ -309,7 +309,7 @@ function topicView(input) {
 		})),
 		...input.tasks.filter((task) => task.status === "done" || task.status === "cancelled").map((task) => ({
 			kind: "task",
-			at: task.created_at,
+			at: task.closed_at ?? task.created_at,
 			task
 		})),
 		...input.decisions.map((decision) => ({
