@@ -2,6 +2,7 @@
 //   npm run test:container
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { readdirSync } from "node:fs";
 import { after, before, test } from "node:test";
 import {
 	ADMIN,
@@ -28,6 +29,22 @@ test("the server answers its health check and applied its migrations", async () 
 	]);
 	// 65532 is the image's unprivileged user.
 	assert.equal(String(health).trim(), "healthy 65532");
+	// Every migration of the checkout ran inside the image.
+	const applied = execFileSync("docker", [
+		"exec",
+		"agentlane-test-postgres-1",
+		"psql",
+		"-U",
+		"agentlane",
+		"-tAc",
+		"select name from schema_migrations order by name",
+	]);
+	assert.deepEqual(
+		String(applied).trim().split("\n"),
+		readdirSync(new URL("../packages/server/migrations", import.meta.url))
+			.filter((name) => name.endsWith(".sql"))
+			.sort(),
+	);
 });
 
 test("a person signs in with the mailed code and two people exchange a question and its answer", async () => {
