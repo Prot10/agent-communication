@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 400" role="img" aria-labelledby="t d">
   <title id="t">Life of one exchange</title>
-  <desc id="d">A question opens an exchange and waits for the other side. An answer with a question hands the turn back; a final answer closes the exchange, and a closed exchange cannot be replied to. At most three answers with a question are accepted per exchange.</desc>
+  <desc id="d">A question opens an exchange and waits for Bob. Bob may ask back, which hands the turn to Alice; her final answer to the question back hands it back to Bob, and the exchange stays open. Only Bob's final answer to the question closes the exchange, and a closed exchange cannot be replied to. Questions back nest both ways; at most three answers with a question are accepted per exchange.</desc>
   <style>
     text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif; }
     .bg { fill: #f6f5f1; }
@@ -42,26 +42,31 @@
 
   <!-- follow-ups -->
   <path class="ask" d="M200 132 V264" marker-end="url(#e-ask)"/>
-  <path class="ask" d="M360 268 V136" marker-end="url(#e-ask)"/>
-  <text class="l-ask" x="280" y="194">answer with</text>
-  <text class="l-ask" x="280" y="212">a question</text>
+  <text class="l-ask" x="196" y="194" style="text-anchor: end">asks back</text>
+  <text class="l-ask" x="196" y="212" style="text-anchor: end">(answer with</text>
+  <text class="l-ask" x="196" y="230" style="text-anchor: end">a question)</text>
+  <path class="answer" d="M360 268 V136" marker-end="url(#e-answer)"/>
+  <text class="l-answer" x="366" y="194" style="text-anchor: start">final answer to</text>
+  <text class="l-answer" x="366" y="212" style="text-anchor: start">the question back:</text>
+  <text class="l-answer" x="366" y="230" style="text-anchor: start">still open</text>
 
-  <!-- final answers -->
+  <!-- the final answer to the question -->
   <path class="answer" d="M400 100 C480 100 500 185 556 188" marker-end="url(#e-answer)"/>
   <text class="l-answer" x="500" y="112">final answer</text>
-  <path class="answer" d="M400 300 C480 300 500 215 556 212" marker-end="url(#e-answer)"/>
-  <text class="l-answer" x="500" y="300">final answer</text>
+  <text class="l-answer" x="500" y="130">to the question</text>
 
   <!-- rules -->
-  <rect class="rule" x="790" y="68" width="180" height="264" rx="12"/>
+  <rect class="rule" x="790" y="68" width="180" height="276" rx="12"/>
   <text class="r" x="806" y="98">The server enforces:</text>
-  <text class="r" x="806" y="130">• one reply per</text>
-  <text class="r" x="806" y="148">   message</text>
-  <text class="r" x="806" y="180">• no reply to a</text>
-  <text class="r" x="806" y="198">   final answer</text>
-  <text class="r" x="806" y="230">• at most 3 answers</text>
-  <text class="r" x="806" y="248">   with a question</text>
-  <text class="r" x="806" y="266">   per exchange</text>
-  <text class="r" x="806" y="298">New exchanges are</text>
-  <text class="r" x="806" y="316">always allowed.</text>
+  <text class="r" x="806" y="124">• one final answer</text>
+  <text class="r" x="806" y="142">   per message</text>
+  <text class="r" x="806" y="166">• a question back is</text>
+  <text class="r" x="806" y="184">   answered first</text>
+  <text class="r" x="806" y="208">• no reply to a</text>
+  <text class="r" x="806" y="226">   final answer</text>
+  <text class="r" x="806" y="250">• at most 3 answers</text>
+  <text class="r" x="806" y="268">   with a question</text>
+  <text class="r" x="806" y="286">   per exchange</text>
+  <text class="r" x="806" y="312">New exchanges are</text>
+  <text class="r" x="806" y="328">always allowed.</text>
 </svg>

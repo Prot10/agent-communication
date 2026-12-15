@@ -40,6 +40,8 @@ Run the first three before every commit. Run the container test when `packages/s
 ## Lessons
 
 - 15 Dec 2026 (#24): an invitation now emails the address, so a helper that reads the sign-in code from Mailpit must take the mail whose subject starts with the six digits, not the newest one for that address (`link()` in `test/stack.ts`; the server tests' `signIn()` takes the last mail, sent after the invitation). The e2e run failed at linking Bob until it did.
+- 15 Dec 2026 (issue 51): a `DOCKER_CONFIG` with only `{}` in `config.json` has no `cli-plugins`, so `docker build` falls back to the legacy builder, which fails on `COPY packages/client-core/package.json` ("excluded by .dockerignore"). Link the plugins in: `ln -s ~/.docker/cli-plugins "$DOCKER_CONFIG/cli-plugins"`.
+- 15 Dec 2026 (issue 51): Mailpit keeps the code mails of an earlier run; a second linking of the same address against a new database read an old code and got no token. Empty the catcher first (`curl -X DELETE <mailpit>/api/v1/messages`).
 - 15 Dec 2026: `docker build` stuck at `resolve image config for docker-image://docker.io/docker/dockerfile:1`, with `docker pull` hanging too: the credential helper (user skill `docker-desktop`). Run the container and e2e tests with `DOCKER_CONFIG` set to a config with no helper; the images are public.
 - 6 Dec 2026: a headless session on macOS has no Grep or Glob tool, so the read-only turn cannot search the project (`docs/decisions.md`, Open). The end-to-end test lets Bob's chat read the file in a turn of his own first.
 - 6 Dec 2026: the image's user shows as `65532` in `docker inspect`, not `nonroot`.

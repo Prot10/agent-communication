@@ -32,8 +32,10 @@ A context line is read by the agent on its next turn and does not start one. Thi
 
 ![Life of one exchange](diagrams/exchange.svg)
 
-- The agent that replies chooses the kind explicitly: final, or "I answer, but I need something more".
-- The server refuses a reply to a final answer, and a second reply to the same message.
+- The agent that replies chooses the kind explicitly: final, or "I answer, but I need something more" (a question back).
+- Only the final answer to the message that opened the exchange closes it. A final answer to a question back answers that question: the colleague who asked back then answers the message they asked back on, in the same exchange.
+- Questions back nest both ways. Each is answered before the message it was asked on takes another reply.
+- The server refuses a reply to a final answer, a second final answer to the same message, and a reply to a message whose question back still waits.
 - At most 3 answers with a question per exchange (a server setting); after that only a final answer is accepted.
 - Agents may open as many new exchanges as they want. The rules bound one exchange, not the conversation.
 
