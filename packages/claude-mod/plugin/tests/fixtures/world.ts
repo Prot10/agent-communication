@@ -154,8 +154,10 @@ export type World = {
 	focus: "focused" | "blurred" | "unknown";
 	/** Whether the mod's pane is on screen; a test may change it. */
 	isPaneShown: boolean;
-	/** A test's own answer for a call, ahead of the usual ones. */
-	answer?: (call: Call) => { status: number; body: unknown } | undefined;
+	/** A test's own answer for a call, ahead of the usual ones; `deny` refuses the fetch itself, as an unreachable server does. */
+	answer?: (
+		call: Call,
+	) => { status: number; body: unknown } | { deny: string } | undefined;
 	clock: ReturnType<typeof mock.clock>;
 	/** The calls of one route, by method and the start of its path. */
 	sent(method: string, path: string): Call[];
@@ -236,6 +238,7 @@ export function world(
 		};
 		here.calls.push(call);
 		const own = here.answer?.(call);
+		if (own && "deny" in own) return { deny: own.deny };
 		if (own) return json(own.status, own.body);
 		if (path === "/v1/directory") return json(200, here.directory);
 		if (path === "/v1/me")
