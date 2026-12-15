@@ -188,7 +188,7 @@ export function messageRoutes(app: Hono<Env>, { sql, config }: Server): void {
 
 	app.get("/v1/topics/:id/messages", async (c) => {
 		const topicId = idParam(c, "id");
-		const { before, limit, q } = parse(HistoryQuery, c.req.query());
+		const { before, limit, q, exchange } = parse(HistoryQuery, c.req.query());
 		await requireTopicMember(sql, topicId, c.var.me.id);
 		const rows = await sql`
 			select ${messageColumns(sql)} from messages m
@@ -196,6 +196,7 @@ export function messageRoutes(app: Hono<Env>, { sql, config }: Server): void {
 			where m.topic_id = ${topicId}
 				${before === undefined ? sql`` : sql`and m.seq < ${before}`}
 				${q === undefined ? sql`` : sql`and m.search @@ websearch_to_tsquery('simple', ${q})`}
+				${exchange === undefined ? sql`` : sql`and (m.exchange = ${exchange} or (m.seq = ${exchange} and m.kind in ('question', 'work_request')))`}
 			order by m.seq desc limit ${limit}`;
 		return c.json({
 			messages: rows.map(toMessage).reverse(),

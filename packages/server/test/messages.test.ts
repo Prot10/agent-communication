@@ -323,6 +323,17 @@ test("questions back nest both ways; each is answered before the one it was aske
 		],
 	);
 	assert.equal(exchange.at(-1)?.seq, final.seq);
+	// One exchange whole, as a client fetches one a page has cut.
+	const whole = (
+		await t.alice.call(
+			"GET",
+			`/v1/topics/${t.topic}/messages?exchange=${x}&limit=100`,
+		)
+	).body as { messages: Message[] };
+	assert.deepEqual(
+		whole.messages.map((one) => one.seq),
+		exchange.map((one) => one.seq),
+	);
 });
 
 test("the directory lists what a person owes and awaits, until it is answered", async () => {
