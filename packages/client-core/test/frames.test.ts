@@ -28,6 +28,7 @@ const message = (more: Partial<Message>): Message => ({
 	reply_to: null,
 	exchange: 12,
 	work_state: null,
+	work_state_at: null,
 	work_ref: null,
 	text: "How do refunds work?",
 	created_at: "2026-12-06T10:00:00.000Z",

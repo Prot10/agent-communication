@@ -194,6 +194,8 @@ function demo(): DirectoryResponse {
 				claimed_by: ALICE,
 				lease_until: "2026-12-06T10:30:00.000Z",
 				created_at: "2026-12-06T10:00:00.000Z",
+				closed_at: null,
+				closed_by: null,
 			},
 		],
 		spaces: [

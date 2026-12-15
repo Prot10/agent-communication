@@ -52,7 +52,15 @@ const reply = (
 		...more,
 	});
 
-const task = (id: number, status: Task["status"], minute: number): Task => ({
+const task = (
+	id: number,
+	status: Task["status"],
+	minute: number,
+	closed: Pick<Task, "closed_at" | "closed_by"> = {
+		closed_at: null,
+		closed_by: null,
+	},
+): Task => ({
 	id,
 	topic: TOPIC,
 	title: `Task title ${id}`,
@@ -62,6 +70,7 @@ const task = (id: number, status: Task["status"], minute: number): Task => ({
 	claimed_by: null,
 	lease_until: null,
 	created_at: at(minute),
+	...closed,
 });
 const decision: Decision = {
 	id: 1,

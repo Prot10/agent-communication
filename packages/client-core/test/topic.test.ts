@@ -26,6 +26,7 @@ const message = (more: Partial<Message> & { seq: number }): Message => ({
 	reply_to: null,
 	exchange: more.seq,
 	work_state: null,
+	work_state_at: null,
 	work_ref: null,
 	text: `message ${more.seq}`,
 	created_at: at(more.seq),
@@ -67,6 +68,9 @@ const task = (id: number, status: Task["status"]): Task => ({
 	claimed_by: status === "claimed" ? bob : null,
 	lease_until: status === "claimed" ? at(59) : null,
 	created_at: at(id),
+	...(status === "done" || status === "cancelled"
+		? { closed_at: at(id + 40), closed_by: alice }
+		: { closed_at: null, closed_by: null }),
 });
 const decision = (id: number, minute: number): Decision => ({
 	id,
