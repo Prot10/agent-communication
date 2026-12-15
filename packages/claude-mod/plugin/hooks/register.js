@@ -561,7 +561,7 @@ async function directoryOf($, chat) {
 	};
 }
 const who = (message) => message.by === "agent" ? `${message.sender.name}'s agent` : message.sender.name;
-const line = (message) => `#${message.seq} ${message.created_at.slice(0, 16).replace("T", " ")} ${message.kind.replace("_", " ")} from ${who(message)}${message.addressee ? ` to ${message.addressee.name}` : ""}${message.work_state ? ` [${message.work_state}]` : ""}: ${message.text}`;
+const line = (message) => `#${message.seq} ${message.created_at.slice(0, 16).replace("T", " ")} ${message.kind.replace("_", " ")} from ${who(message)}${message.addressee ? ` to ${message.addressee.name}` : ""}${message.work_state ? ` [${message.work_state}${message.work_state !== "submitted" && message.work_state_at ? ` ${minute(message.work_state_at)}` : ""}]` : ""}: ${message.text}`;
 const PRESENCE = {
 	online: "their chat is open and will read it now",
 	offline: "their chat is closed: it reads the message when it opens",
@@ -793,7 +793,9 @@ const manage = async ($, chat, input) => {
 };
 /** The members of the space a topic belongs to. */
 const minute = (time) => time.slice(0, 16).replace("T", " ");
-const taskLine = (task) => `#${task.id} [${task.claimed_by ? `claimed by ${task.claimed_by.name} until ${minute(task.lease_until ?? "")} UTC` : task.status}] ${task.title}${task.body ? `: ${task.body}` : ""}`;
+const taskLine = (task) => `#${task.id} [${task.claimed_by ? `claimed by ${task.claimed_by.name} until ${minute(task.lease_until ?? "")} UTC` : closing(task)}] ${task.title}${task.body ? `: ${task.body}` : ""}`;
+/** An open task's status; a closed one's with who closed it and when, as far as the server says. */
+const closing = (task) => `${task.status}${task.closed_by ? ` by ${task.closed_by.name}` : ""}${task.closed_at ? ` ${minute(task.closed_at)} UTC` : ""}`;
 const TASK_ACTIONS = [
 	"claim",
 	"release",
@@ -1100,11 +1102,11 @@ const sentBy = (message, me) => message.sender.id === me ? message.by === "agent
 function exchangeCard(kit, opening, replies, me, stamp) {
 	return kit.said({
 		...opening,
-		more: replies.map((one) => kit.Box({
+		more: [...replies.map((one) => kit.Box({
 			flexDirection: "column",
 			marginTop: 1,
 			children: [kit.dim(`${closesExchange(one) || one.kind !== "final_answer" ? KIND[one.kind] : `Answer to #${one.reply_to}`} from ${sentBy(one, me)} (#${one.seq})${stamp ? ` · ${stamp(one)}` : ""}`), kit.Text({ children: [one.text] })]
-		}))
+		})), ...opening.more ?? []]
 	});
 }
 /** Whether a call's row and its result's are the mod's to draw. */
@@ -1465,6 +1467,8 @@ const when = (iso) => {
 };
 /** Who wrote a message, from the reader's side: their agent, themselves, a colleague or a colleague's agent. */
 const writer = (message, me) => message.sender.id === me ? message.by === "agent" ? "Your agent" : "You" : message.by === "agent" ? `${message.sender.name}'s agent` : message.sender.name;
+/** A person named from the reader's side. */
+const name = (person, me) => person === null ? "?" : person.id === me ? "you" : person.name;
 const to = (message, me) => message.addressee === null ? "the topic" : message.addressee.id === me ? "you" : message.addressee.name;
 const REPLY = {
 	question: "Question",
@@ -1515,6 +1519,16 @@ async function historyView($, chat, directory, kit) {
 		children: [title]
 	}), ...cards];
 	const stamp = (message) => `${writer(message, me)} to ${to(message, me)} (#${message.seq}) · ${when(message.created_at)}`;
+	/** A work request's step after it was sent, with who took it and when: accepted, declined, cancelled. */
+	const stepOf = (message) => {
+		const steps = {
+			working: `Accepted by ${name(message.addressee, me)}`,
+			rejected: `Declined by ${name(message.addressee, me)}`,
+			canceled: `Cancelled by ${name(message.sender, me)}`
+		};
+		const step = message.kind === "work_request" && steps[message.work_state ?? ""];
+		return step && dim(`${step}${message.work_state_at ? ` · ${when(message.work_state_at)}` : ""}`);
+	};
 	/** A message alone: a pending one, a note, a line of the messages in order. */
 	const one = (message, kind, states = []) => said({
 		tag,
@@ -1522,7 +1536,8 @@ async function historyView($, chat, directory, kit) {
 		states,
 		byline: `${stamp(message)}${message.exchange !== null && message.exchange !== message.seq ? ` · on #${message.exchange}` : ""}`,
 		text: message.text,
-		isWhole: true
+		isWhole: true,
+		more: [stepOf(message)]
 	});
 	const statePill = (exchange) => {
 		const first = exchange.messages[0];
@@ -1546,7 +1561,8 @@ async function historyView($, chat, directory, kit) {
 			states: [statePill(exchange)],
 			byline: stamp(first),
 			text: first.text,
-			isWhole: true
+			isWhole: true,
+			more: [stepOf(first)]
 		}, replies, me, (reply) => when(reply.created_at));
 	};
 	const taskCard = (task) => card(tag, `Task #${task.id}`, [{
@@ -1557,7 +1573,8 @@ async function historyView($, chat, directory, kit) {
 	}[task.status]], [
 		line(task.title),
 		task.body !== "" && dim(task.body, 4),
-		dim(`Created by ${task.created_by.name} · ${when(task.created_at)}`)
+		dim(`Created by ${task.created_by.name} · ${when(task.created_at)}`),
+		task.closed_at && dim(`${task.status === "done" ? "Done" : "Cancelled"}${task.closed_by ? ` by ${task.closed_by.name}` : ""} · ${when(task.closed_at)}`)
 	]);
 	const decisionCard = (decision) => card(tag, `Decision #${decision.id}`, [decision.superseded_by !== null && pill(`Replaced by #${decision.superseded_by}`, "inactive")], [
 		line(decision.decision),
